@@ -46,7 +46,75 @@ fn parse_color(val: &serde_json::Value) -> Option<[u8; 3]> {
     None
 }
 
+fn handle_cli_if_present() -> Option<i32> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        return None;
+    }
+    match args[0].as_str() {
+        "-V" | "--version" | "version" => {
+            println!("atlantis-win {}", env!("CARGO_PKG_VERSION"));
+            Some(0)
+        }
+        "-h" | "--help" | "help" => {
+            println!(
+                "atlantis-win {} — Liquid Glass Windows Desktop Shell\n\n\
+                 USAGE:\n  \
+                   atlantis-win                 Start the desktop shell\n  \
+                   atlantis-win --version       Print version\n  \
+                   atlantis-win status          Show config path and theme settings\n  \
+                   atlantis-win eco <on|off>    Toggle power_save in config.json",
+                env!("CARGO_PKG_VERSION")
+            );
+            Some(0)
+        }
+        "status" => {
+            let cfg_path = win_os::data_dir().join("config.json");
+            let raw = std::fs::read_to_string(&cfg_path).unwrap_or_else(|_| "{}".into());
+            println!(
+                "atlantis-win {}\nconfig: {}\n{}",
+                env!("CARGO_PKG_VERSION"),
+                cfg_path.display(),
+                raw
+            );
+            Some(0)
+        }
+        "eco" | "power-mode" | "power_save" => {
+            let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            if let Some(obj) = root.as_object_mut() {
+                let cur = obj
+                    .get("power_save")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let next = match arg {
+                    "on" | "true" | "1" => true,
+                    "off" | "false" | "0" => false,
+                    _ => !cur,
+                };
+                obj.insert("power_save".into(), serde_json::json!(next));
+                if let Ok(s) = serde_json::to_string_pretty(&root) {
+                    let _ = std::fs::write(&cfg_path, s);
+                }
+                println!("power_save: {}", if next { "ON" } else { "OFF" });
+            }
+            Some(0)
+        }
+        _ => None,
+    }
+}
+
 fn main() {
+    if let Some(code) = handle_cli_if_present() {
+        std::process::exit(code);
+    }
     UIFont::set_global_scale(1.12);
     let event_loop = EventLoop::new().expect("create winit event loop");
     let gpu = pollster::block_on(SharedGpu::new()).expect("init SharedGpu");
