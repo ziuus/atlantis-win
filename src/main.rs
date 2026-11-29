@@ -52,7 +52,7 @@ fn handle_cli_if_present() -> Option<i32> {
         return None;
     }
     match args[0].as_str() {
-        "-V" | "--version" | "version" => {
+        "-v" | "-V" | "--version" | "version" => {
             println!("atlantis-win {}", env!("CARGO_PKG_VERSION"));
             Some(0)
         }
