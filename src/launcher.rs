@@ -175,9 +175,9 @@ impl LauncherWindow {
             open_spring: Spring::with_params(
                 0.0,
                 SpringParams {
-                    stiffness: 380.0,
-                    damping: 33.0,
-                    mass: 0.75,
+                    stiffness: 420.0,
+                    damping: 41.0,
+                    mass: 1.0,
                     initial_velocity: 0.0,
                     epsilon: 0.002,
                 },
@@ -399,9 +399,11 @@ impl LauncherWindow {
         }
         self.refilter();
         self.open_spring.set_target(1.0);
-        self.open_spring.snap_to_target();
         self.panel_spring.set_target(1.0);
-        self.panel_spring.snap_to_target();
+        if self.power_save {
+            self.open_spring.snap_to_target();
+            self.panel_spring.snap_to_target();
+        }
         let start_y = LIST_TOP_Y + ROW_H * 0.5;
         self.sel_y_spring.set_target(start_y);
         self.sel_y_spring.snap_to_target();
@@ -416,41 +418,61 @@ impl LauncherWindow {
         self.is_hovered = false;
         self.cursor_pos = [-10.0, -10.0];
         self.open_spring.set_target(0.0);
-        self.open_spring.snap_to_target();
         self.panel_spring.set_target(0.0);
-        self.panel_spring.snap_to_target();
-        self.overlay.fill(0);
-        self.renderer
-            .update_overlay(self.width, self.height, &self.overlay);
-        let _ = self.renderer.render(&[]);
-        self.window.set_visible(false);
-        self.needs_redraw = false;
+        if self.power_save {
+            self.open_spring.snap_to_target();
+            self.panel_spring.snap_to_target();
+            self.overlay.fill(0);
+            self.renderer
+                .update_overlay(self.width, self.height, &self.overlay);
+            let _ = self.renderer.render(&[]);
+            self.window.set_visible(false);
+            self.needs_redraw = false;
+        } else {
+            self.needs_redraw = true;
+        }
     }
 
     pub fn update_physics(&mut self, dt: f32) -> bool {
-        self.open_spring.snap_to_target();
-        self.panel_spring.snap_to_target();
-        if !self.is_open {
-            self.window.set_visible(false);
-            return false;
-        }
         if self.power_save {
+            self.open_spring.snap_to_target();
+            self.panel_spring.snap_to_target();
             self.sel_y_spring.snap_to_target();
+            if !self.is_open {
+                self.window.set_visible(false);
+            }
             return false;
         }
-        let was_sliding = !self.sel_y_spring.is_at_rest();
-        let eff_dt = dt.clamp(0.001, 0.05);
+        let eff_dt = dt.clamp(0.001, 0.033);
+        let was_anim = !self.open_spring.is_at_rest()
+            || !self.panel_spring.is_at_rest()
+            || !self.sel_y_spring.is_at_rest();
+        self.open_spring.update(eff_dt);
+        self.panel_spring.update(eff_dt);
         self.sel_y_spring.update(eff_dt);
+        if (self.open_spring.value - self.open_spring.target).abs() < 0.003 {
+            self.open_spring.snap_to_target();
+        }
+        if (self.panel_spring.value - self.panel_spring.target).abs() < 0.003 {
+            self.panel_spring.snap_to_target();
+        }
         if (self.sel_y_spring.value - self.sel_y_spring.target).abs() < 0.35
             && self.sel_y_spring.velocity.abs() < 4.0
         {
             self.sel_y_spring.snap_to_target();
         }
-        let still_sliding = !self.sel_y_spring.is_at_rest();
-        if was_sliding || still_sliding {
+        if !self.is_open && self.open_spring.value <= 0.005 {
+            self.open_spring.snap_to_target();
+            self.panel_spring.snap_to_target();
+            self.window.set_visible(false);
+        }
+        let still_anim = !self.open_spring.is_at_rest()
+            || !self.panel_spring.is_at_rest()
+            || !self.sel_y_spring.is_at_rest();
+        if was_anim || still_anim {
             self.needs_redraw = true;
         }
-        still_sliding
+        still_anim
     }
 
     fn system_actions() -> Vec<WinApp> {
@@ -617,17 +639,17 @@ impl LauncherWindow {
             "Apps"
         };
         let badge = format!("{} · {}", mode_lbl, self.filtered.len());
-        let bw = self.font.measure_text(&badge, 12.5, FontWeight::SemiBold);
+        let bw = self.font.measure_text(&badge, 11.0, FontWeight::SemiBold);
         let mode_hw = (bw * 0.5 + 14.0).max(42.0);
         let mode_cx = SEARCH_X + l.search_w - 16.0 - mode_hw;
 
         let det_lbl = "Details";
-        let dw = self.font.measure_text(det_lbl, 12.5, FontWeight::SemiBold);
+        let dw = self.font.measure_text(det_lbl, 11.0, FontWeight::SemiBold);
         let det_hw = (dw * 0.5 + 13.0).max(36.0);
         let det_cx = mode_cx - mode_hw - 7.0 - det_hw;
 
         let desc_lbl = "Desc";
-        let dsw = self.font.measure_text(desc_lbl, 12.5, FontWeight::SemiBold);
+        let dsw = self.font.measure_text(desc_lbl, 11.0, FontWeight::SemiBold);
         let desc_hw = (dsw * 0.5 + 12.0).max(28.0);
         let desc_cx = det_cx - det_hw - 7.0 - desc_hw;
 
@@ -896,11 +918,13 @@ impl LauncherWindow {
     }
 
     pub fn draw(&mut self) {
-        if !self.is_open {
+        let fade = self.open_spring.value.clamp(0.0, 1.0);
+        if !self.is_open && fade <= 0.005 {
             self.overlay.fill(0);
             self.renderer
                 .update_overlay(self.width, self.height, &self.overlay);
             let _ = self.renderer.render(&[]);
+            self.window.set_visible(false);
             return;
         }
 
@@ -937,7 +961,7 @@ impl LauncherWindow {
                 .specular(1.25)
                 .fresnel(0.60)
                 .style_mode(eff_style)
-                .tint(0.0, 0.0, 1.0, is_light)
+                .tint(0.0, 0.0, fade, is_light)
                 .element_type(27.0)
                 .pointer_pos(px, py),
             GlassSurface::new()
@@ -959,7 +983,7 @@ impl LauncherWindow {
                 .specular(1.20)
                 .fresnel(0.60)
                 .style_mode(eff_style)
-                .tint(0.0, 0.0, 1.0, is_light)
+                .tint(0.0, 0.0, fade, is_light)
                 .element_type(27.0)
                 .pointer_pos(px, py),
         ];
@@ -985,7 +1009,7 @@ impl LauncherWindow {
                     .specular(1.20)
                     .fresnel(0.60)
                     .style_mode(eff_style)
-                    .tint(0.0, 0.0, 1.0, is_light)
+                    .tint(0.0, 0.0, fade, is_light)
                     .element_type(27.0)
                     .pointer_pos(px, py),
             );
@@ -1086,7 +1110,7 @@ impl LauncherWindow {
 
         let q_start = SEARCH_X + 56.0;
         let max_q_w = (p.desc_cx - p.desc_hw - 12.0 - q_start).max(120.0);
-        let q_size = if self.query.is_empty() { 18.5 } else { 20.0 };
+        let q_size = if self.query.is_empty() { 15.0 } else { 16.0 };
         let disp_q = if self.query.is_empty() {
             "Search apps, > commands, = math...".to_string()
         } else {
@@ -1141,7 +1165,7 @@ impl LauncherWindow {
             p.desc_lbl,
             p.desc_cx,
             scy,
-            12.5,
+            11.0,
             if self.show_descriptions {
                 col_ink
             } else {
@@ -1170,7 +1194,7 @@ impl LauncherWindow {
             p.det_lbl,
             p.det_cx,
             scy,
-            12.5,
+            11.0,
             if self.show_details { col_ink } else { col_dim },
             no_shadow,
             FontWeight::SemiBold,
@@ -1195,7 +1219,7 @@ impl LauncherWindow {
             &p.badge,
             p.mode_cx,
             scy,
-            12.5,
+            11.0,
             col_ink,
             no_shadow,
             FontWeight::SemiBold,
@@ -1256,7 +1280,7 @@ impl LauncherWindow {
                             }
                         }
                     };
-                    let cw = self.font.measure_text(cta, 13.5, FontWeight::SemiBold);
+                    let cw = self.font.measure_text(cta, 12.0, FontWeight::SemiBold);
                     self.font.draw_text_centered_y(
                         buf,
                         self.width,
@@ -1264,7 +1288,7 @@ impl LauncherWindow {
                         cta,
                         LIST_X + l.list_w - 18.0 - cw,
                         sel_y,
-                        13.5,
+                        12.0,
                         col_acc,
                         no_shadow,
                         FontWeight::SemiBold,
@@ -1309,7 +1333,7 @@ impl LauncherWindow {
                     let res = self.truncate_text(
                         &format!("= {}", value),
                         (l.list_w - 200.0).max(160.0),
-                        22.0,
+                        18.0,
                         FontWeight::SemiBold,
                     );
                     self.font.draw_text_centered_y(
@@ -1319,7 +1343,7 @@ impl LauncherWindow {
                         &res,
                         LIST_X + 74.0,
                         ry,
-                        22.0,
+                        18.0,
                         col_ink,
                         no_shadow,
                         FontWeight::SemiBold,
@@ -1344,35 +1368,35 @@ impl LauncherWindow {
                     let right_reserve = if !self.show_details { 96.0 } else { 24.0 };
                     let avail_w = (l.list_w - 76.0 - right_reserve).max(120.0);
                     if self.show_descriptions && !a.comment.is_empty() {
-                        let t_tr = self.truncate_text(&a.name, avail_w, 16.5, FontWeight::SemiBold);
+                        let t_tr = self.truncate_text(&a.name, avail_w, 14.0, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
                             self.height,
                             &t_tr,
                             LIST_X + 74.0,
-                            ry - 9.0,
-                            16.5,
+                            ry - 8.0,
+                            14.0,
                             col_ink,
                             no_shadow,
                             FontWeight::SemiBold,
                         );
                         let d_tr =
-                            self.truncate_text(&a.comment, avail_w, 12.0, FontWeight::SemiBold);
+                            self.truncate_text(&a.comment, avail_w, 11.0, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
                             self.height,
                             &d_tr,
                             LIST_X + 74.0,
-                            ry + 10.5,
-                            12.0,
+                            ry + 9.5,
+                            11.0,
                             col_dim,
                             no_shadow,
                             FontWeight::SemiBold,
                         );
                     } else {
-                        let t_tr = self.truncate_text(&a.name, avail_w, 17.5, FontWeight::SemiBold);
+                        let t_tr = self.truncate_text(&a.name, avail_w, 14.5, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
@@ -1380,7 +1404,7 @@ impl LauncherWindow {
                             &t_tr,
                             LIST_X + 74.0,
                             ry,
-                            17.5,
+                            14.5,
                             col_ink,
                             no_shadow,
                             FontWeight::SemiBold,
@@ -1444,39 +1468,39 @@ impl LauncherWindow {
                     kind,
                     insp_cx,
                     PANEL_Y + 104.0,
-                    11.5,
+                    10.5,
                     col_acc,
                     no_shadow,
                     FontWeight::SemiBold,
                 );
                 let tr_t =
-                    self.truncate_text(&title, l.detail_w - 38.0, 19.5, FontWeight::SemiBold);
+                    self.truncate_text(&title, l.detail_w - 38.0, 17.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
                     self.height,
                     &tr_t,
                     insp_cx,
-                    PANEL_Y + 138.0,
-                    19.5,
+                    PANEL_Y + 136.0,
+                    17.0,
                     col_ink,
                     no_shadow,
                     FontWeight::SemiBold,
                 );
-                let tr_d = self.truncate_text(&desc, l.detail_w - 44.0, 13.5, FontWeight::SemiBold);
+                let tr_d = self.truncate_text(&desc, l.detail_w - 44.0, 12.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
                     self.height,
                     &tr_d,
                     insp_cx,
-                    PANEL_Y + 178.0,
-                    13.5,
+                    PANEL_Y + 174.0,
+                    12.0,
                     col_dim,
                     no_shadow,
                     FontWeight::SemiBold,
                 );
-                let tr_m = self.truncate_text(&meta, l.detail_w - 44.0, 12.0, FontWeight::SemiBold);
+                let tr_m = self.truncate_text(&meta, l.detail_w - 44.0, 11.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1484,7 +1508,7 @@ impl LauncherWindow {
                     &tr_m,
                     insp_cx,
                     PANEL_Y + 246.0,
-                    12.0,
+                    11.0,
                     col_dim,
                     no_shadow,
                     FontWeight::SemiBold,
@@ -1508,7 +1532,7 @@ impl LauncherWindow {
                     "Open  ↵",
                     insp_cx,
                     PANEL_Y + 306.0,
-                    14.0,
+                    12.5,
                     col_ink,
                     no_shadow,
                     FontWeight::SemiBold,
@@ -1535,7 +1559,7 @@ impl LauncherWindow {
             &foot,
             PANEL_X + l.panel_w * 0.5,
             FOOTER_TEXT_Y,
-            12.0,
+            10.5,
             col_dim,
             no_shadow,
             FontWeight::SemiBold,

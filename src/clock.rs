@@ -158,21 +158,21 @@ impl ClockWindow {
             size_spring: Spring::with_params(
                 0.0,
                 SpringParams {
-                    stiffness: 260.0,
-                    damping: 26.0,
-                    mass: 1.0,
+                    stiffness: 320.0,
+                    damping: 34.0,
+                    mass: 0.92,
                     initial_velocity: 0.0,
-                    epsilon: 0.002,
+                    epsilon: 0.0015,
                 },
             ),
             more_spring: Spring::with_params(
                 0.0,
                 SpringParams {
-                    stiffness: 280.0,
-                    damping: 28.0,
-                    mass: 0.9,
+                    stiffness: 300.0,
+                    damping: 32.0,
+                    mass: 0.92,
                     initial_velocity: 0.0,
-                    epsilon: 0.002,
+                    epsilon: 0.0015,
                 },
             ),
             box_configs: ClockBoxKind::all()
@@ -248,7 +248,7 @@ impl ClockWindow {
             }
             return false;
         }
-        let eff_dt = dt.clamp(0.0, 0.05);
+        let eff_dt = dt.clamp(0.001, 0.033);
         self.size_spring.update(eff_dt);
         self.more_spring.update(eff_dt);
         if (self.size_spring.value - self.size_spring.target).abs() < 0.002 {
