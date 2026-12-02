@@ -639,17 +639,17 @@ impl LauncherWindow {
             "Apps"
         };
         let badge = format!("{} · {}", mode_lbl, self.filtered.len());
-        let bw = self.font.measure_text(&badge, 10.5, FontWeight::Bold);
+        let bw = self.font.measure_text(&badge, 10.5, FontWeight::SemiBold);
         let mode_hw = (bw * 0.5 + 12.0).max(36.0);
         let mode_cx = SEARCH_X + l.search_w - 16.0 - mode_hw;
 
         let det_lbl = "Details";
-        let dw = self.font.measure_text(det_lbl, 10.5, FontWeight::Bold);
+        let dw = self.font.measure_text(det_lbl, 10.5, FontWeight::SemiBold);
         let det_hw = (dw * 0.5 + 11.0).max(32.0);
         let det_cx = mode_cx - mode_hw - 6.0 - det_hw;
 
         let desc_lbl = "Desc";
-        let dsw = self.font.measure_text(desc_lbl, 10.5, FontWeight::Bold);
+        let dsw = self.font.measure_text(desc_lbl, 10.5, FontWeight::SemiBold);
         let desc_hw = (dsw * 0.5 + 10.0).max(25.0);
         let desc_cx = det_cx - det_hw - 6.0 - desc_hw;
 
@@ -1114,7 +1114,7 @@ impl LauncherWindow {
         let disp_q = if self.query.is_empty() {
             "Search apps, > commands, = math...".to_string()
         } else {
-            self.truncate_text(&self.query, max_q_w, q_size, FontWeight::Bold)
+            self.truncate_text(&self.query, max_q_w, q_size, FontWeight::SemiBold)
         };
         let q_end = self.font.draw_text_centered_y(
             buf,
@@ -1130,7 +1130,7 @@ impl LauncherWindow {
                 col_ink
             },
             no_shadow,
-            FontWeight::Bold,
+            FontWeight::SemiBold,
         );
         if !self.query.is_empty() {
             UIFont::draw_rounded_rect_fill(
@@ -1172,7 +1172,7 @@ impl LauncherWindow {
                 col_dim
             },
             no_shadow,
-            FontWeight::Bold,
+            FontWeight::SemiBold,
         );
 
         UIFont::draw_rounded_rect_stroke(
@@ -1197,7 +1197,7 @@ impl LauncherWindow {
             10.5,
             if self.show_details { col_ink } else { col_dim },
             no_shadow,
-            FontWeight::Bold,
+            FontWeight::SemiBold,
         );
 
         UIFont::draw_rounded_rect_stroke(
@@ -1222,7 +1222,7 @@ impl LauncherWindow {
             10.5,
             col_ink,
             no_shadow,
-            FontWeight::Bold,
+            FontWeight::SemiBold,
         );
 
         let row_cx = LIST_X + l.list_w * 0.5;
@@ -1280,7 +1280,7 @@ impl LauncherWindow {
                             }
                         }
                     };
-                    let cw = self.font.measure_text(cta, 11.5, FontWeight::Bold);
+                    let cw = self.font.measure_text(cta, 11.5, FontWeight::SemiBold);
                     self.font.draw_text_centered_y(
                         buf,
                         self.width,
@@ -1291,7 +1291,7 @@ impl LauncherWindow {
                         11.5,
                         col_acc,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                 }
             }
@@ -1326,7 +1326,7 @@ impl LauncherWindow {
                 },
                 col_acc,
                 no_shadow,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
             match item {
                 SearchResult::Calc { expr, value } => {
@@ -1334,7 +1334,7 @@ impl LauncherWindow {
                         &format!("= {}", value),
                         (l.list_w - 200.0).max(160.0),
                         17.0,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                     self.font.draw_text_centered_y(
                         buf,
@@ -1346,10 +1346,10 @@ impl LauncherWindow {
                         17.0,
                         col_ink,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                     if self.show_details {
-                        let cw = self.font.measure_text(expr, 13.0, FontWeight::Bold);
+                        let cw = self.font.measure_text(expr, 13.0, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
@@ -1360,7 +1360,7 @@ impl LauncherWindow {
                             13.0,
                             col_dim,
                             no_shadow,
-                            FontWeight::Bold,
+                            FontWeight::SemiBold,
                         );
                     }
                 }
@@ -1368,7 +1368,7 @@ impl LauncherWindow {
                     let right_reserve = if !self.show_details { 96.0 } else { 24.0 };
                     let avail_w = (l.list_w - 76.0 - right_reserve).max(120.0);
                     if self.show_descriptions && !a.comment.is_empty() {
-                        let t_tr = self.truncate_text(&a.name, avail_w, 13.5, FontWeight::Bold);
+                        let t_tr = self.truncate_text(&a.name, avail_w, 13.5, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
@@ -1379,9 +1379,10 @@ impl LauncherWindow {
                             13.5,
                             col_ink,
                             no_shadow,
-                            FontWeight::Bold,
+                            FontWeight::SemiBold,
                         );
-                        let d_tr = self.truncate_text(&a.comment, avail_w, 10.5, FontWeight::Bold);
+                        let d_tr =
+                            self.truncate_text(&a.comment, avail_w, 10.5, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
@@ -1392,10 +1393,10 @@ impl LauncherWindow {
                             10.5,
                             col_dim,
                             no_shadow,
-                            FontWeight::Bold,
+                            FontWeight::SemiBold,
                         );
                     } else {
-                        let t_tr = self.truncate_text(&a.name, avail_w, 14.0, FontWeight::Bold);
+                        let t_tr = self.truncate_text(&a.name, avail_w, 14.0, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
@@ -1406,7 +1407,7 @@ impl LauncherWindow {
                             14.0,
                             col_ink,
                             no_shadow,
-                            FontWeight::Bold,
+                            FontWeight::SemiBold,
                         );
                     }
                 }
@@ -1458,7 +1459,7 @@ impl LauncherWindow {
                     32.0,
                     col_acc,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
                 self.font.draw_text_centered(
                     buf,
@@ -1470,9 +1471,10 @@ impl LauncherWindow {
                     10.5,
                     col_acc,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
-                let tr_t = self.truncate_text(&title, l.detail_w - 38.0, 16.5, FontWeight::Bold);
+                let tr_t =
+                    self.truncate_text(&title, l.detail_w - 38.0, 16.5, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1483,9 +1485,9 @@ impl LauncherWindow {
                     16.5,
                     col_ink,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
-                let tr_d = self.truncate_text(&desc, l.detail_w - 44.0, 12.0, FontWeight::Bold);
+                let tr_d = self.truncate_text(&desc, l.detail_w - 44.0, 12.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1496,9 +1498,9 @@ impl LauncherWindow {
                     12.0,
                     col_dim,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
-                let tr_m = self.truncate_text(&meta, l.detail_w - 44.0, 11.0, FontWeight::Bold);
+                let tr_m = self.truncate_text(&meta, l.detail_w - 44.0, 11.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1509,7 +1511,7 @@ impl LauncherWindow {
                     11.0,
                     col_dim,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
                 UIFont::draw_rounded_rect_stroke(
                     buf,
@@ -1533,7 +1535,7 @@ impl LauncherWindow {
                     12.0,
                     col_ink,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
             }
         }
@@ -1560,7 +1562,7 @@ impl LauncherWindow {
             10.5,
             col_dim,
             no_shadow,
-            FontWeight::Bold,
+            FontWeight::SemiBold,
         );
         self.overlay = owned_buf;
     }

@@ -365,7 +365,7 @@ impl IslandWindow {
                 12.0,
                 col_ink,
                 no_shadow,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
         } else {
             let hdr = match self.page {
@@ -383,7 +383,7 @@ impl IslandWindow {
                 32.0,
                 10.5,
                 col_dim,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
 
             match self.page {
@@ -398,7 +398,7 @@ impl IslandWindow {
                         13.0,
                         col_dim,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                 }
                 IslandPage::ControlCenter => {
@@ -441,7 +441,7 @@ impl IslandWindow {
                         10.0,
                         if self.hover_effects { col_ink } else { col_dim },
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                     UIFont::draw_rounded_rect_fill(
                         &mut self.overlay,
@@ -464,7 +464,7 @@ impl IslandWindow {
                         10.0,
                         col_ink,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                     self.font.draw_text_centered(
                         &mut self.overlay,
@@ -476,7 +476,7 @@ impl IslandWindow {
                         10.0,
                         col_ink,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                     self.font.draw_text_centered(
                         &mut self.overlay,
@@ -488,7 +488,7 @@ impl IslandWindow {
                         10.0,
                         col_ink,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
 
                     let th = match self.theme_mode {
@@ -528,7 +528,7 @@ impl IslandWindow {
                             11.5,
                             col_ink,
                             no_shadow,
-                            FontWeight::Bold,
+                            FontWeight::SemiBold,
                         );
                     }
                 }
@@ -547,7 +547,7 @@ impl IslandWindow {
                         13.0,
                         col_ink,
                         no_shadow,
-                        FontWeight::Bold,
+                        FontWeight::SemiBold,
                     );
                 }
             }
