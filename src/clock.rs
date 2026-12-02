@@ -580,7 +580,7 @@ impl ClockWindow {
                 12.5,
                 col,
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
             self.renderer
                 .update_overlay(self.width, self.height, &self.overlay);
@@ -655,7 +655,7 @@ impl ClockWindow {
                 10.0,
                 col_sub,
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
             let val = match cfg.kind {
                 ClockBoxKind::Calendar => now.format("%d %b").to_string(),
@@ -689,7 +689,7 @@ impl ClockWindow {
                 16.5,
                 col_p,
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
             if cfg.kind == ClockBoxKind::SystemTools {
                 UIFont::draw_rounded_rect_fill(
@@ -713,7 +713,7 @@ impl ClockWindow {
                     8.5,
                     col_p,
                     no_shadow,
-                    FontWeight::SemiBold,
+                    FontWeight::Bold,
                 );
             }
             let is_hold_box = self.power_hold_progress > 0.01
@@ -781,7 +781,7 @@ impl ClockWindow {
                     9.5,
                     [255, 255, 255, 255],
                     no_shadow,
-                    FontWeight::SemiBold,
+                    FontWeight::Bold,
                 );
             }
 
@@ -797,7 +797,7 @@ impl ClockWindow {
                     10.0,
                     col_sub,
                     no_shadow,
-                    FontWeight::SemiBold,
+                    FontWeight::Bold,
                 );
             }
 
@@ -825,7 +825,7 @@ impl ClockWindow {
                 10.0,
                 col_p,
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
             surfaces.push(
                 GlassSurface::new()
@@ -852,7 +852,7 @@ impl ClockWindow {
             10.0,
             col_p,
             no_shadow,
-            FontWeight::SemiBold,
+            FontWeight::Bold,
         );
         surfaces.push(
             GlassSurface::new()

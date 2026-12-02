@@ -309,7 +309,7 @@ impl TodoWindow {
                 12.0,
                 col_p,
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
             self.renderer
                 .update_overlay(self.width, self.height, &self.overlay);
@@ -339,7 +339,7 @@ impl TodoWindow {
             32.0,
             11.0,
             col_dim,
-            FontWeight::SemiBold,
+            FontWeight::Bold,
         );
         for (i, item) in self.tasks.iter().take(6).enumerate() {
             let ry = 74.0 + i as f32 * 38.0;
@@ -354,7 +354,7 @@ impl TodoWindow {
                 13.0,
                 col_p,
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
             self.font.draw_text_centered_y(
                 &mut self.overlay,
@@ -366,7 +366,7 @@ impl TodoWindow {
                 12.5,
                 if item.done { col_dim } else { col_p },
                 no_shadow,
-                FontWeight::SemiBold,
+                FontWeight::Bold,
             );
         }
         self.renderer
