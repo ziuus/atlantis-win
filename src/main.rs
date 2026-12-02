@@ -182,7 +182,7 @@ fn handle_cli_if_present() -> Option<i32> {
                 let cur = obj
                     .get("launcher_details")
                     .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
+                    .unwrap_or(true);
                 let next = match arg {
                     "on" | "true" | "1" => true,
                     "off" | "false" | "0" => false,
@@ -315,7 +315,7 @@ fn main() {
             let ld = val
                 .get("launcher_details")
                 .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+                .unwrap_or(true);
             launcher.set_details(ld, false);
             let ldesc = val
                 .get("launcher_descriptions")

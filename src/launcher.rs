@@ -107,12 +107,12 @@ impl LauncherWindow {
         is_light: bool,
     ) -> Self {
         let wide_x = (screen_w as i32 - LAUNCHER_WIDE_W as i32) / 2;
-        let pos_x = (screen_w as i32 - LAUNCHER_COMPACT_W as i32) / 2;
+        let pos_x = (screen_w as i32 - LAUNCHER_WIDE_W as i32) / 2;
         let pos_y = ((screen_h as i32 - LAUNCHER_H as i32) / 3).max(80);
         let window = Arc::new(
             WindowBuilder::new()
                 .with_title("Atlantis Launcher")
-                .with_inner_size(LogicalSize::new(LAUNCHER_COMPACT_W, LAUNCHER_H))
+                .with_inner_size(LogicalSize::new(LAUNCHER_WIDE_W, LAUNCHER_H))
                 .with_position(LogicalPosition::new(pos_x, pos_y))
                 .with_decorations(false)
                 .with_transparent(true)
@@ -132,34 +132,34 @@ impl LauncherWindow {
             )
         });
         let mut renderer = gpu
-            .create_renderer(window.clone(), LAUNCHER_COMPACT_W, LAUNCHER_H)
+            .create_renderer(window.clone(), LAUNCHER_WIDE_W, LAUNCHER_H)
             .expect("create launcher renderer");
         if let Some(bg) = wallpaper_buf {
             let crop = glass_platform::WallpaperManager::get_wallpaper_crop(
                 bg,
                 pos_x.max(0) as u32,
                 pos_y.max(0) as u32,
-                LAUNCHER_COMPACT_W,
+                LAUNCHER_WIDE_W,
                 LAUNCHER_H,
             );
-            renderer.update_background(LAUNCHER_COMPACT_W, LAUNCHER_H, &crop);
+            renderer.update_background(LAUNCHER_WIDE_W, LAUNCHER_H, &crop);
         }
 
         let mut w = Self {
             window,
             renderer,
             font: UIFont::new(),
-            overlay: vec![0; (LAUNCHER_COMPACT_W * LAUNCHER_H * 4) as usize],
+            overlay: vec![0; (LAUNCHER_WIDE_W * LAUNCHER_H * 4) as usize],
             bg_wide_crop,
             screen_w,
-            width: LAUNCHER_COMPACT_W,
+            width: LAUNCHER_WIDE_W,
             height: LAUNCHER_H,
             pos_x,
             pos_y,
             is_open: false,
             is_hovered: false,
             hover_effects: true,
-            show_details: false,
+            show_details: true,
             show_descriptions: false,
             power_save: false,
             app_backdrop_solid: true,
