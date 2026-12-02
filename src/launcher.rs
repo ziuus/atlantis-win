@@ -639,17 +639,17 @@ impl LauncherWindow {
             "Apps"
         };
         let badge = format!("{} · {}", mode_lbl, self.filtered.len());
-        let bw = self.font.measure_text(&badge, 10.0, FontWeight::SemiBold);
+        let bw = self.font.measure_text(&badge, 10.5, FontWeight::SemiBold);
         let mode_hw = (bw * 0.5 + 12.0).max(36.0);
         let mode_cx = SEARCH_X + l.search_w - 16.0 - mode_hw;
 
         let det_lbl = "Details";
-        let dw = self.font.measure_text(det_lbl, 10.0, FontWeight::SemiBold);
+        let dw = self.font.measure_text(det_lbl, 10.5, FontWeight::SemiBold);
         let det_hw = (dw * 0.5 + 11.0).max(32.0);
         let det_cx = mode_cx - mode_hw - 6.0 - det_hw;
 
         let desc_lbl = "Desc";
-        let dsw = self.font.measure_text(desc_lbl, 10.0, FontWeight::SemiBold);
+        let dsw = self.font.measure_text(desc_lbl, 10.5, FontWeight::SemiBold);
         let desc_hw = (dsw * 0.5 + 10.0).max(25.0);
         let desc_cx = det_cx - det_hw - 6.0 - desc_hw;
 
@@ -1110,7 +1110,7 @@ impl LauncherWindow {
 
         let q_start = SEARCH_X + 56.0;
         let max_q_w = (p.desc_cx - p.desc_hw - 12.0 - q_start).max(120.0);
-        let q_size = if self.query.is_empty() { 13.5 } else { 14.0 };
+        let q_size = if self.query.is_empty() { 14.5 } else { 15.0 };
         let disp_q = if self.query.is_empty() {
             "Search apps, > commands, = math...".to_string()
         } else {
@@ -1165,7 +1165,7 @@ impl LauncherWindow {
             p.desc_lbl,
             p.desc_cx,
             scy,
-            10.0,
+            10.5,
             if self.show_descriptions {
                 col_ink
             } else {
@@ -1194,7 +1194,7 @@ impl LauncherWindow {
             p.det_lbl,
             p.det_cx,
             scy,
-            10.0,
+            10.5,
             if self.show_details { col_ink } else { col_dim },
             no_shadow,
             FontWeight::SemiBold,
@@ -1219,7 +1219,7 @@ impl LauncherWindow {
             &p.badge,
             p.mode_cx,
             scy,
-            10.0,
+            10.5,
             col_ink,
             no_shadow,
             FontWeight::SemiBold,
@@ -1280,7 +1280,7 @@ impl LauncherWindow {
                             }
                         }
                     };
-                    let cw = self.font.measure_text(cta, 10.5, FontWeight::SemiBold);
+                    let cw = self.font.measure_text(cta, 11.5, FontWeight::SemiBold);
                     self.font.draw_text_centered_y(
                         buf,
                         self.width,
@@ -1288,7 +1288,7 @@ impl LauncherWindow {
                         cta,
                         LIST_X + l.list_w - 18.0 - cw,
                         sel_y,
-                        10.5,
+                        11.5,
                         col_acc,
                         no_shadow,
                         FontWeight::SemiBold,
@@ -1333,7 +1333,7 @@ impl LauncherWindow {
                     let res = self.truncate_text(
                         &format!("= {}", value),
                         (l.list_w - 200.0).max(160.0),
-                        15.5,
+                        17.0,
                         FontWeight::SemiBold,
                     );
                     self.font.draw_text_centered_y(
@@ -1343,7 +1343,7 @@ impl LauncherWindow {
                         &res,
                         LIST_X + 74.0,
                         ry,
-                        15.5,
+                        17.0,
                         col_ink,
                         no_shadow,
                         FontWeight::SemiBold,
@@ -1368,35 +1368,35 @@ impl LauncherWindow {
                     let right_reserve = if !self.show_details { 96.0 } else { 24.0 };
                     let avail_w = (l.list_w - 76.0 - right_reserve).max(120.0);
                     if self.show_descriptions && !a.comment.is_empty() {
-                        let t_tr = self.truncate_text(&a.name, avail_w, 12.5, FontWeight::SemiBold);
+                        let t_tr = self.truncate_text(&a.name, avail_w, 13.5, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
                             self.height,
                             &t_tr,
                             LIST_X + 74.0,
-                            ry - 7.5,
-                            12.5,
+                            ry - 8.0,
+                            13.5,
                             col_ink,
                             no_shadow,
                             FontWeight::SemiBold,
                         );
                         let d_tr =
-                            self.truncate_text(&a.comment, avail_w, 10.0, FontWeight::SemiBold);
+                            self.truncate_text(&a.comment, avail_w, 10.5, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
                             self.height,
                             &d_tr,
                             LIST_X + 74.0,
-                            ry + 8.5,
-                            10.0,
+                            ry + 9.0,
+                            10.5,
                             col_dim,
                             no_shadow,
                             FontWeight::SemiBold,
                         );
                     } else {
-                        let t_tr = self.truncate_text(&a.name, avail_w, 13.0, FontWeight::SemiBold);
+                        let t_tr = self.truncate_text(&a.name, avail_w, 14.0, FontWeight::SemiBold);
                         self.font.draw_text_centered_y(
                             buf,
                             self.width,
@@ -1404,7 +1404,7 @@ impl LauncherWindow {
                             &t_tr,
                             LIST_X + 74.0,
                             ry,
-                            13.0,
+                            14.0,
                             col_ink,
                             no_shadow,
                             FontWeight::SemiBold,
@@ -1468,13 +1468,13 @@ impl LauncherWindow {
                     kind,
                     insp_cx,
                     PANEL_Y + 104.0,
-                    9.5,
+                    10.5,
                     col_acc,
                     no_shadow,
                     FontWeight::SemiBold,
                 );
                 let tr_t =
-                    self.truncate_text(&title, l.detail_w - 38.0, 15.0, FontWeight::SemiBold);
+                    self.truncate_text(&title, l.detail_w - 38.0, 16.5, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1482,12 +1482,12 @@ impl LauncherWindow {
                     &tr_t,
                     insp_cx,
                     PANEL_Y + 134.0,
-                    15.0,
+                    16.5,
                     col_ink,
                     no_shadow,
                     FontWeight::SemiBold,
                 );
-                let tr_d = self.truncate_text(&desc, l.detail_w - 44.0, 11.0, FontWeight::SemiBold);
+                let tr_d = self.truncate_text(&desc, l.detail_w - 44.0, 12.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1495,12 +1495,12 @@ impl LauncherWindow {
                     &tr_d,
                     insp_cx,
                     PANEL_Y + 172.0,
-                    11.0,
+                    12.0,
                     col_dim,
                     no_shadow,
                     FontWeight::SemiBold,
                 );
-                let tr_m = self.truncate_text(&meta, l.detail_w - 44.0, 10.0, FontWeight::SemiBold);
+                let tr_m = self.truncate_text(&meta, l.detail_w - 44.0, 11.0, FontWeight::SemiBold);
                 self.font.draw_text_centered(
                     buf,
                     self.width,
@@ -1508,7 +1508,7 @@ impl LauncherWindow {
                     &tr_m,
                     insp_cx,
                     PANEL_Y + 246.0,
-                    10.0,
+                    11.0,
                     col_dim,
                     no_shadow,
                     FontWeight::SemiBold,
@@ -1532,7 +1532,7 @@ impl LauncherWindow {
                     "Open  ↵",
                     insp_cx,
                     PANEL_Y + 306.0,
-                    11.0,
+                    12.0,
                     col_ink,
                     no_shadow,
                     FontWeight::SemiBold,
@@ -1559,7 +1559,7 @@ impl LauncherWindow {
             &foot,
             PANEL_X + l.panel_w * 0.5,
             FOOTER_TEXT_Y,
-            9.5,
+            10.5,
             col_dim,
             no_shadow,
             FontWeight::SemiBold,
