@@ -1040,14 +1040,14 @@ impl LauncherWindow {
         };
         let col_dim = if is_light {
             if self.pure_bw {
-                [0, 0, 0, (190.0 * t) as u8]
+                [0, 0, 0, (215.0 * t) as u8]
             } else {
-                [42, 56, 76, (190.0 * t) as u8]
+                [36, 48, 66, (215.0 * t) as u8]
             }
         } else if self.pure_bw {
-            [255, 255, 255, (195.0 * t) as u8]
+            [255, 255, 255, (225.0 * t) as u8]
         } else {
-            [205, 218, 238, (195.0 * t) as u8]
+            [225, 234, 248, (225.0 * t) as u8]
         };
         let ac = self.accent_color;
         let col_acc = if self.pure_bw {
