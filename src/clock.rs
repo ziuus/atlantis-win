@@ -9,6 +9,7 @@ use glass_core::geometry::Shape;
 use glass_core::renderer::GlassRenderer;
 use glass_core::{GlassSurface, Material, SharedGpu};
 use std::sync::Arc;
+use std::time::Instant;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::EventLoopWindowTarget;
@@ -65,10 +66,16 @@ pub struct ClockWindow {
 
     pub is_compact: bool,
     pub is_hovered: bool,
+    pub hover_effects: bool,
     pub show_more: bool,
     pub customizing: bool,
     pub power_save: bool,
     pub app_backdrop_solid: bool,
+    pub power_held: Option<Instant>,
+    pub power_hold_progress: f32,
+    pub power_held_is_reboot: bool,
+    pub pending_ripple: bool,
+    pub power_changed: bool,
     pub is_window_overlapping: bool,
     pub style_mode: f32,
     pub theme_mode: u32,
@@ -130,10 +137,16 @@ impl ClockWindow {
             pos_y,
             is_compact: true,
             is_hovered: false,
+            hover_effects: true,
             show_more: false,
             customizing: false,
             power_save: false,
             app_backdrop_solid: true,
+            power_held: None,
+            power_hold_progress: 0.0,
+            power_held_is_reboot: false,
+            pending_ripple: false,
+            power_changed: false,
             is_window_overlapping: false,
             style_mode: 2.0,
             theme_mode: 0,
@@ -213,6 +226,23 @@ impl ClockWindow {
             let changed = !self.size_spring.is_at_rest() || !self.more_spring.is_at_rest();
             self.size_spring.snap_to_target();
             self.more_spring.snap_to_target();
+            if let Some(start) = self.power_held {
+                let elapsed = start.elapsed().as_secs_f32();
+                self.power_hold_progress = (elapsed / 1.1).clamp(0.0, 1.0);
+                self.needs_redraw = true;
+                if self.power_hold_progress >= 1.0 {
+                    if self.power_held_is_reboot {
+                        win_os::reboot();
+                    } else {
+                        win_os::poweroff();
+                    }
+                    self.power_held = None;
+                    self.power_hold_progress = 0.0;
+                    self.power_held_is_reboot = false;
+                    self.collapse();
+                }
+                return true;
+            }
             if changed {
                 self.needs_redraw = true;
             }
@@ -227,7 +257,32 @@ impl ClockWindow {
         if (self.more_spring.value - self.more_spring.target).abs() < 0.002 {
             self.more_spring.snap_to_target();
         }
-        !self.size_spring.is_at_rest() || !self.more_spring.is_at_rest()
+        if let Some(start) = self.power_held {
+            let elapsed = start.elapsed().as_secs_f32();
+            self.power_hold_progress = (elapsed / 1.1).clamp(0.0, 1.0);
+            self.needs_redraw = true;
+            if self.power_hold_progress >= 1.0 {
+                if self.power_held_is_reboot {
+                    win_os::reboot();
+                } else {
+                    win_os::poweroff();
+                }
+                self.power_held = None;
+                self.power_hold_progress = 0.0;
+                self.power_held_is_reboot = false;
+                self.collapse();
+            }
+        } else if self.power_hold_progress > 0.001 {
+            self.power_hold_progress = (self.power_hold_progress - eff_dt * 4.0).max(0.0);
+            if self.power_hold_progress <= 0.001 {
+                self.power_held_is_reboot = false;
+            }
+            self.needs_redraw = true;
+        }
+        !self.size_spring.is_at_rest()
+            || !self.more_spring.is_at_rest()
+            || self.power_held.is_some()
+            || self.power_hold_progress > 0.001
     }
 
     fn visible_boxes(&self) -> Vec<(usize, ClockBoxConfig)> {
@@ -281,22 +336,31 @@ impl ClockWindow {
                 self.is_hovered = true;
                 if self.is_compact {
                     self.expand();
+                } else if self.hover_effects {
+                    self.needs_redraw = true;
                 }
                 true
             }
             WindowEvent::CursorLeft { .. } => {
                 self.is_hovered = false;
+                self.cursor_pos = [-10.0, -10.0];
                 if !self.is_compact && !self.customizing {
                     self.collapse();
+                } else if self.hover_effects {
+                    self.needs_redraw = true;
                 }
                 true
             }
             WindowEvent::CursorMoved { position, .. } => {
+                self.is_hovered = true;
                 self.cursor_pos = [
                     position.x as f32 / self.width as f32,
                     position.y as f32 / self.height as f32,
                 ];
-                false
+                if self.hover_effects {
+                    self.needs_redraw = true;
+                }
+                self.hover_effects
             }
             WindowEvent::KeyboardInput { event: ke, .. } if ke.state == ElementState::Pressed => {
                 if ke.logical_key == Key::Named(NamedKey::Escape) && !self.is_compact {
@@ -320,6 +384,16 @@ impl ClockWindow {
                     self.needs_redraw = true;
                 }
                 true
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if self.power_held.take().is_some() {
+                    self.needs_redraw = true;
+                }
+                false
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
@@ -370,6 +444,18 @@ impl ClockWindow {
                             return true;
                         }
                         match cfg.kind {
+                            ClockBoxKind::Calendar => {
+                                win_os::launch_app("ms-settings:dateandtime");
+                                self.collapse();
+                            }
+                            ClockBoxKind::Telemetry => {
+                                win_os::open_task_manager();
+                                self.collapse();
+                            }
+                            ClockBoxKind::Battery => {
+                                self.power_save = !self.power_save;
+                                self.power_changed = true;
+                            }
                             ClockBoxKind::AudioMedia => {
                                 if px < tcx - 20.0 {
                                     win_os::adjust_volume(-5);
@@ -383,25 +469,45 @@ impl ClockWindow {
                                 }
                             }
                             ClockBoxKind::DisplayBright => {
-                                if px < tcx {
-                                    stats.brightness_pct =
-                                        stats.brightness_pct.saturating_sub(10).max(5);
+                                if py <= tcy - 2.0 && px >= tcx - 4.0 {
+                                    win_os::open_home_dir();
+                                    self.collapse();
                                 } else {
-                                    stats.brightness_pct = (stats.brightness_pct + 10).min(100);
+                                    if px < tcx {
+                                        stats.brightness_pct =
+                                            stats.brightness_pct.saturating_sub(10).max(5);
+                                    } else {
+                                        stats.brightness_pct = (stats.brightness_pct + 10).min(100);
+                                    }
+                                    win_os::adjust_brightness(stats.brightness_pct);
                                 }
-                                win_os::adjust_brightness(stats.brightness_pct);
+                            }
+                            ClockBoxKind::Connectivity => {
+                                win_os::launch_app(if py < tcy {
+                                    "ms-settings:network-wifi"
+                                } else {
+                                    "ms-settings:bluetooth"
+                                });
+                                self.collapse();
                             }
                             ClockBoxKind::SystemTools => {
-                                if py < tcy + 12.0 {
+                                if py <= tcy - 30.0 && px >= tcx + 10.0 {
+                                    self.pending_ripple = true;
+                                    self.collapse();
+                                } else if py < tcy + 12.0 {
                                     if px < tcx {
                                         win_os::take_screenshot();
                                     } else {
                                         win_os::launch_app("ms-settings:");
                                     }
+                                    self.collapse();
                                 } else if px < tcx {
                                     win_os::suspend();
+                                    self.collapse();
                                 } else {
-                                    win_os::reboot();
+                                    // Hold to Reboot (prevents accidental tap)
+                                    self.power_held = Some(Instant::now());
+                                    self.power_held_is_reboot = true;
                                 }
                             }
                             ClockBoxKind::QuickActions => {
@@ -411,13 +517,16 @@ impl ClockWindow {
                                     } else {
                                         win_os::launch_app("msedge.exe");
                                     }
+                                    self.collapse();
                                 } else if px < tcx {
                                     win_os::lock_screen();
+                                    self.collapse();
                                 } else {
-                                    win_os::poweroff();
+                                    // Hold to Shut Down (prevents accidental tap)
+                                    self.power_held = Some(Instant::now());
+                                    self.power_held_is_reboot = false;
                                 }
                             }
-                            _ => {}
                         }
                         self.needs_redraw = true;
                         return true;
@@ -438,6 +547,12 @@ impl ClockWindow {
         let sh = self.height as f32;
         let cx = sw * 0.5;
         let no_shadow = [0, 0, 0, 0];
+
+        let (px, py) = if self.hover_effects && self.is_hovered {
+            (self.cursor_pos[0], self.cursor_pos[1])
+        } else {
+            (-10.0, -10.0)
+        };
 
         if t <= 0.05 {
             let now = Local::now();
@@ -476,7 +591,8 @@ impl ClockWindow {
                 .blur(self.blur_radius)
                 .style_mode(eff_style)
                 .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
-                .element_type(27.0);
+                .element_type(27.0)
+                .pointer_pos(px, py);
             let _ = self.renderer.render(&[pill]);
             return;
         }
@@ -539,12 +655,16 @@ impl ClockWindow {
                 10.0,
                 col_sub,
                 no_shadow,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
             let val = match cfg.kind {
                 ClockBoxKind::Calendar => now.format("%d %b").to_string(),
-                ClockBoxKind::Telemetry => format!("{}%", stats.cpu_pct),
-                ClockBoxKind::Battery => format!("{}%", stats.bat_pct),
+                ClockBoxKind::Telemetry => format!("{}% · Top", stats.cpu_pct),
+                ClockBoxKind::Battery => format!(
+                    "{}% · {}",
+                    stats.bat_pct,
+                    if self.power_save { "Eco" } else { "Perf" }
+                ),
                 ClockBoxKind::QuickActions => "Term · Edge · Lock".into(),
                 ClockBoxKind::AudioMedia => {
                     if stats.vol_muted {
@@ -553,9 +673,11 @@ impl ClockWindow {
                         format!("{}%", stats.vol_pct)
                     }
                 }
-                ClockBoxKind::DisplayBright => format!("{}%", stats.brightness_pct),
+                ClockBoxKind::DisplayBright => {
+                    format!("{}% · Disk {}%", stats.brightness_pct, stats.disk_pct)
+                }
                 ClockBoxKind::Connectivity => "Wi-Fi · BT".into(),
-                ClockBoxKind::SystemTools => "Shot · Settings".into(),
+                ClockBoxKind::SystemTools => "Shot · Hold Reboot".into(),
             };
             self.font.draw_text_centered_y(
                 buf,
@@ -564,11 +686,104 @@ impl ClockWindow {
                 &val,
                 tcx - 64.0,
                 tcy,
-                20.0,
+                16.5,
                 col_p,
                 no_shadow,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
+            if cfg.kind == ClockBoxKind::SystemTools {
+                UIFont::draw_rounded_rect_fill(
+                    buf,
+                    self.width,
+                    self.height,
+                    tcx + 42.0,
+                    tcy - 44.0,
+                    22.0,
+                    9.0,
+                    6.0,
+                    [86, 178, 255, (72.0 * extra_m) as u8],
+                );
+                self.font.draw_text_centered(
+                    buf,
+                    self.width,
+                    self.height,
+                    "Splash",
+                    tcx + 42.0,
+                    tcy - 44.0,
+                    8.5,
+                    col_p,
+                    no_shadow,
+                    FontWeight::SemiBold,
+                );
+            }
+            let is_hold_box = self.power_hold_progress > 0.01
+                && ((self.power_held_is_reboot && cfg.kind == ClockBoxKind::SystemTools)
+                    || (!self.power_held_is_reboot && cfg.kind == ClockBoxKind::QuickActions));
+            if is_hold_box {
+                let hp = self.power_hold_progress;
+                let accent = if self.power_held_is_reboot {
+                    [255, 149, 0]
+                } else {
+                    [255, 69, 58]
+                };
+                let bar_y = tcy + 46.0;
+                UIFont::draw_rounded_rect_fill(
+                    buf,
+                    self.width,
+                    self.height,
+                    tcx,
+                    tcy,
+                    76.0 * hp.powf(0.85),
+                    60.0 * hp.powf(0.85),
+                    16.0,
+                    [accent[0], accent[1], accent[2], (68.0 * hp) as u8],
+                );
+                UIFont::draw_rounded_rect_fill(
+                    buf,
+                    self.width,
+                    self.height,
+                    tcx,
+                    bar_y,
+                    58.0,
+                    2.0,
+                    1.5,
+                    [accent[0], accent[1], accent[2], 60],
+                );
+                UIFont::draw_rounded_rect_fill(
+                    buf,
+                    self.width,
+                    self.height,
+                    tcx,
+                    bar_y,
+                    (58.0 * hp).max(3.0),
+                    2.5,
+                    2.0,
+                    [accent[0], accent[1], accent[2], 255],
+                );
+                let hold_lbl = if self.power_held_is_reboot {
+                    if hp > 0.85 {
+                        "Reboot!"
+                    } else {
+                        "Hold Reboot..."
+                    }
+                } else if hp > 0.85 {
+                    "Power Off!"
+                } else {
+                    "Hold Power..."
+                };
+                self.font.draw_text_centered(
+                    buf,
+                    self.width,
+                    self.height,
+                    hold_lbl,
+                    tcx,
+                    tcy + 30.0,
+                    9.5,
+                    [255, 255, 255, 255],
+                    no_shadow,
+                    FontWeight::SemiBold,
+                );
+            }
 
             if self.customizing {
                 let lbl = format!("<  >   {}", if cfg.enabled { "Show" } else { "Hide" });
@@ -582,7 +797,7 @@ impl ClockWindow {
                     10.0,
                     col_sub,
                     no_shadow,
-                    FontWeight::Bold,
+                    FontWeight::SemiBold,
                 );
             }
 
@@ -593,7 +808,8 @@ impl ClockWindow {
                     .bounds((tcx - 80.0) / sw, (tcy - 66.0) / sh, 160.0 / sw, 132.0 / sh)
                     .style_mode(eff_style)
                     .tint(0.0, 0.0, extra_m, if is_light { 1.0 } else { 0.0 })
-                    .element_type(27.0),
+                    .element_type(27.0)
+                    .pointer_pos(px, py),
             );
         }
 
@@ -618,7 +834,8 @@ impl ClockWindow {
                     .bounds((cx - 104.0) / sw, (bar_y - 12.0) / sh, 92.0 / sw, 24.0 / sh)
                     .style_mode(eff_style)
                     .tint(0.0, 0.0, t, if is_light { 1.0 } else { 0.0 })
-                    .element_type(27.0),
+                    .element_type(27.0)
+                    .pointer_pos(px, py),
             );
         }
         self.font.draw_text_centered(
@@ -644,7 +861,8 @@ impl ClockWindow {
                 .bounds((cx + 12.0) / sw, (bar_y - 12.0) / sh, 92.0 / sw, 24.0 / sh)
                 .style_mode(eff_style)
                 .tint(0.0, 0.0, t, if is_light { 1.0 } else { 0.0 })
-                .element_type(27.0),
+                .element_type(27.0)
+                .pointer_pos(px, py),
         );
 
         self.renderer

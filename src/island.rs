@@ -33,9 +33,11 @@ pub enum IslandPage {
 pub enum IslandAction {
     None,
     ToggleEco(bool),
+    ToggleHoverEffects(bool),
     ToggleAppBg(bool),
     CycleTheme(u32),
     ToggleLauncher,
+    TriggerRipple,
 }
 
 pub struct IslandWindow {
@@ -50,6 +52,7 @@ pub struct IslandWindow {
 
     pub page: IslandPage,
     pub is_hovered: bool,
+    pub hover_effects: bool,
     pub power_save: bool,
     pub app_backdrop_solid: bool,
     pub is_window_overlapping: bool,
@@ -112,6 +115,7 @@ impl IslandWindow {
             pos_y,
             page: IslandPage::Compact,
             is_hovered: false,
+            hover_effects: true,
             power_save: false,
             app_backdrop_solid: true,
             is_window_overlapping: false,
@@ -173,7 +177,7 @@ impl IslandWindow {
             WindowEvent::CursorEntered { .. } => {
                 self.is_hovered = true;
                 if self.page == IslandPage::Compact {
-                    self.page = IslandPage::Notifications;
+                    self.page = IslandPage::ControlCenter;
                     self.size_spring.set_target(1.0);
                     self.needs_redraw = true;
                 }
@@ -181,18 +185,25 @@ impl IslandWindow {
             }
             WindowEvent::CursorLeft { .. } => {
                 self.is_hovered = false;
+                self.cursor_pos = [-10.0, -10.0];
                 if self.page != IslandPage::Compact {
                     self.page = IslandPage::Compact;
                     self.size_spring.set_target(0.0);
+                    self.needs_redraw = true;
+                } else if self.hover_effects {
                     self.needs_redraw = true;
                 }
                 IslandAction::None
             }
             WindowEvent::CursorMoved { position, .. } => {
+                self.is_hovered = true;
                 self.cursor_pos = [
                     position.x as f32 / self.width as f32,
                     position.y as f32 / self.height as f32,
                 ];
+                if self.hover_effects {
+                    self.needs_redraw = true;
+                }
                 IslandAction::None
             }
             WindowEvent::KeyboardInput { event: ke, .. }
@@ -211,16 +222,16 @@ impl IslandWindow {
                 };
                 if dy < -0.2 {
                     self.page = match self.page {
-                        IslandPage::Notifications => IslandPage::ControlCenter,
                         IslandPage::ControlCenter => IslandPage::SystemOverview,
-                        _ => IslandPage::Notifications,
+                        IslandPage::SystemOverview => IslandPage::Notifications,
+                        _ => IslandPage::ControlCenter,
                     };
                     self.needs_redraw = true;
                 } else if dy > 0.2 {
                     self.page = match self.page {
+                        IslandPage::Notifications => IslandPage::SystemOverview,
                         IslandPage::SystemOverview => IslandPage::ControlCenter,
-                        IslandPage::ControlCenter => IslandPage::Notifications,
-                        _ => IslandPage::SystemOverview,
+                        _ => IslandPage::Notifications,
                     };
                     self.needs_redraw = true;
                 }
@@ -232,7 +243,7 @@ impl IslandWindow {
                 ..
             } => {
                 if self.page == IslandPage::Compact {
-                    self.page = IslandPage::Notifications;
+                    self.page = IslandPage::ControlCenter;
                     self.size_spring.set_target(1.0);
                     self.needs_redraw = true;
                     return IslandAction::None;
@@ -242,11 +253,11 @@ impl IslandWindow {
                 let cx = self.width as f32 * 0.5;
                 if ly >= 134.0 {
                     if (lx - (cx - 48.0)).abs() <= 40.0 {
-                        self.page = IslandPage::Notifications;
-                    } else if (lx - cx).abs() <= 40.0 {
                         self.page = IslandPage::ControlCenter;
-                    } else if (lx - (cx + 48.0)).abs() <= 40.0 {
+                    } else if (lx - cx).abs() <= 40.0 {
                         self.page = IslandPage::SystemOverview;
+                    } else if (lx - (cx + 48.0)).abs() <= 40.0 {
+                        self.page = IslandPage::Notifications;
                     }
                     self.needs_redraw = true;
                     return IslandAction::None;
@@ -258,10 +269,21 @@ impl IslandWindow {
                             self.needs_redraw = true;
                             return IslandAction::ToggleAppBg(self.app_backdrop_solid);
                         }
-                        if (lx - (cx + 76.0)).abs() <= 30.0 {
+                        if (lx - (cx + 72.0)).abs() <= 24.0 {
                             self.power_save = !self.power_save;
                             self.needs_redraw = true;
                             return IslandAction::ToggleEco(self.power_save);
+                        }
+                        if (lx - (cx + 14.0)).abs() <= 26.0 {
+                            self.page = IslandPage::Compact;
+                            self.size_spring.set_target(0.0);
+                            self.needs_redraw = true;
+                            return IslandAction::TriggerRipple;
+                        }
+                        if (lx - (cx - 46.0)).abs() <= 28.0 {
+                            self.hover_effects = !self.hover_effects;
+                            self.needs_redraw = true;
+                            return IslandAction::ToggleHoverEffects(self.hover_effects);
                         }
                     } else if (ly - 72.0).abs() <= 18.0 {
                         if lx < cx - 60.0 {
@@ -276,6 +298,15 @@ impl IslandWindow {
                             return IslandAction::ToggleLauncher;
                         }
                     }
+                } else if self.page == IslandPage::SystemOverview && ly > 44.0 && ly < 130.0 {
+                    if lx < cx + 60.0 {
+                        win_os::open_task_manager();
+                    } else {
+                        win_os::open_home_dir();
+                    }
+                    self.page = IslandPage::Compact;
+                    self.size_spring.set_target(0.0);
+                    self.needs_redraw = true;
                 }
                 IslandAction::None
             }
@@ -352,7 +383,7 @@ impl IslandWindow {
                 32.0,
                 10.5,
                 col_dim,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
 
             match self.page {
@@ -367,22 +398,80 @@ impl IslandWindow {
                         13.0,
                         col_dim,
                         no_shadow,
-                        FontWeight::Medium,
+                        FontWeight::SemiBold,
                     );
                 }
                 IslandPage::ControlCenter => {
+                    let fx = if self.hover_effects {
+                        "Water FX"
+                    } else {
+                        "Still"
+                    };
                     let eco = if self.power_save { "Eco" } else { "Full" };
                     let ab = if self.app_backdrop_solid {
                         "App BG: Solid"
                     } else {
                         "App BG: Glass"
                     };
+                    let fx_bg = if self.hover_effects {
+                        [64, 156, 255, 78]
+                    } else if is_light {
+                        [0, 0, 0, 14]
+                    } else {
+                        [255, 255, 255, 22]
+                    };
+                    UIFont::draw_rounded_rect_fill(
+                        &mut self.overlay,
+                        self.width,
+                        self.height,
+                        cx - 46.0,
+                        28.0,
+                        26.0,
+                        10.5,
+                        10.5,
+                        fx_bg,
+                    );
+                    self.font.draw_text_centered(
+                        &mut self.overlay,
+                        self.width,
+                        self.height,
+                        fx,
+                        cx - 46.0,
+                        28.0,
+                        10.0,
+                        if self.hover_effects { col_ink } else { col_dim },
+                        no_shadow,
+                        FontWeight::SemiBold,
+                    );
+                    UIFont::draw_rounded_rect_fill(
+                        &mut self.overlay,
+                        self.width,
+                        self.height,
+                        cx + 14.0,
+                        28.0,
+                        24.0,
+                        10.5,
+                        10.5,
+                        [86, 178, 255, 68],
+                    );
+                    self.font.draw_text_centered(
+                        &mut self.overlay,
+                        self.width,
+                        self.height,
+                        "Splash",
+                        cx + 14.0,
+                        28.0,
+                        10.0,
+                        col_ink,
+                        no_shadow,
+                        FontWeight::SemiBold,
+                    );
                     self.font.draw_text_centered(
                         &mut self.overlay,
                         self.width,
                         self.height,
                         eco,
-                        cx + 76.0,
+                        cx + 72.0,
                         28.0,
                         10.0,
                         col_ink,
@@ -463,11 +552,11 @@ impl IslandWindow {
                 }
             }
 
-            // Page switcher dots
+            // Page switcher dots (Priority: Control Center -> System -> Notifications)
             for (i, p) in [
-                IslandPage::Notifications,
                 IslandPage::ControlCenter,
                 IslandPage::SystemOverview,
+                IslandPage::Notifications,
             ]
             .iter()
             .enumerate()
@@ -498,7 +587,18 @@ impl IslandWindow {
             .style_mode(eff_style)
             .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
             .element_type(27.0)
-            .pointer_pos(self.cursor_pos[0], self.cursor_pos[1]);
+            .pointer_pos(
+                if self.hover_effects && self.is_hovered {
+                    self.cursor_pos[0]
+                } else {
+                    -10.0
+                },
+                if self.hover_effects && self.is_hovered {
+                    self.cursor_pos[1]
+                } else {
+                    -10.0
+                },
+            );
         let _ = self.renderer.render(&[card]);
     }
 }

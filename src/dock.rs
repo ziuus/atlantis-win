@@ -28,6 +28,8 @@ pub struct DockWindow {
     pub power_save: bool,
     pub app_backdrop_solid: bool,
     pub is_window_overlapping: bool,
+    pub hover_effects: bool,
+    pub is_hovered: bool,
     pub style_mode: f32,
     pub theme_mode: u32,
     pub pure_bw: bool,
@@ -86,6 +88,8 @@ impl DockWindow {
             power_save: false,
             app_backdrop_solid: true,
             is_window_overlapping: false,
+            hover_effects: true,
+            is_hovered: false,
             style_mode: 2.0,
             theme_mode: 0,
             pure_bw: true,
@@ -142,9 +146,17 @@ impl DockWindow {
 
     pub fn handle_event(&mut self, event: &WindowEvent) -> Option<&'static str> {
         match event {
+            WindowEvent::CursorEntered { .. } => {
+                self.is_hovered = true;
+                if self.hover_effects {
+                    self.needs_redraw = true;
+                }
+                None
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 let px = position.x as f32;
                 let py = position.y as f32;
+                self.is_hovered = true;
                 self.cursor_pos = [px / self.width as f32, py / self.height as f32];
                 let step = (self.width as f32 - 48.0) / self.items.len() as f32;
                 let idx = ((px - 24.0) / step).floor() as isize;
@@ -153,13 +165,15 @@ impl DockWindow {
                 } else {
                     None
                 };
-                if next != self.hovered_idx {
+                if next != self.hovered_idx || self.hover_effects {
                     self.hovered_idx = next;
                     self.needs_redraw = true;
                 }
                 None
             }
             WindowEvent::CursorLeft { .. } => {
+                self.is_hovered = false;
+                self.cursor_pos = [-10.0, -10.0];
                 self.hovered_idx = None;
                 self.needs_redraw = true;
                 None
@@ -277,7 +291,18 @@ impl DockWindow {
             .style_mode(eff_style)
             .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
             .element_type(27.0)
-            .pointer_pos(self.cursor_pos[0], self.cursor_pos[1]);
+            .pointer_pos(
+                if self.hover_effects && self.is_hovered {
+                    self.cursor_pos[0]
+                } else {
+                    -10.0
+                },
+                if self.hover_effects && self.is_hovered {
+                    self.cursor_pos[1]
+                } else {
+                    -10.0
+                },
+            );
         let _ = self.renderer.render(&[card]);
     }
 }

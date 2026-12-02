@@ -248,6 +248,154 @@ pub fn query_battery() -> (u32, bool) {
     (100, true)
 }
 
+pub fn open_home_dir() {
+    #[cfg(windows)]
+    {
+        if let Ok(home) = std::env::var("USERPROFILE") {
+            let _ = Command::new("explorer.exe").arg(home).spawn();
+        } else {
+            let _ = Command::new("explorer.exe").spawn();
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let _ = Command::new("xdg-open").arg(home).spawn();
+        }
+    }
+}
+
+pub fn open_task_manager() {
+    #[cfg(windows)]
+    {
+        let _ = Command::new("cmd")
+            .args(["/C", "start", "", "taskmgr.exe"])
+            .spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = Command::new("foot").args(["-e", "btop"]).spawn();
+    }
+}
+
+pub fn capture_screen_rgba(dw: u32, dh: u32) -> Option<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        #[repr(C)]
+        struct BitmapInfoHeader {
+            bi_size: u32,
+            bi_width: i32,
+            bi_height: i32,
+            bi_planes: u16,
+            bi_bit_count: u16,
+            bi_compression: u32,
+            bi_size_image: u32,
+            bi_x_pels_per_meter: i32,
+            bi_y_pels_per_meter: i32,
+            bi_clr_used: u32,
+            bi_clr_important: u32,
+        }
+        #[repr(C)]
+        struct BitmapInfo {
+            bmi_header: BitmapInfoHeader,
+            bmi_colors: [u32; 1],
+        }
+        extern "system" {
+            fn GetDC(hwnd: isize) -> isize;
+            fn ReleaseDC(hwnd: isize, hdc: isize) -> i32;
+            fn CreateCompatibleDC(hdc: isize) -> isize;
+            fn DeleteDC(hdc: isize) -> i32;
+            fn CreateCompatibleBitmap(hdc: isize, cx: i32, cy: i32) -> isize;
+            fn SelectObject(hdc: isize, h: isize) -> isize;
+            fn DeleteObject(ho: isize) -> i32;
+            fn StretchBlt(
+                hdc_dest: isize,
+                x_dest: i32,
+                y_dest: i32,
+                w_dest: i32,
+                h_dest: i32,
+                hdc_src: isize,
+                x_src: i32,
+                y_src: i32,
+                w_src: i32,
+                h_src: i32,
+                rop: u32,
+            ) -> i32;
+            fn GetDeviceCaps(hdc: isize, index: i32) -> i32;
+            fn GetDIBits(
+                hdc: isize,
+                hbm: isize,
+                start: u32,
+                lines: u32,
+                bits: *mut u8,
+                lpbmi: *mut BitmapInfo,
+                usage: u32,
+            ) -> i32;
+        }
+        const HORZRES: i32 = 8;
+        const VERTRES: i32 = 10;
+        const SRCCOPY: u32 = 0x00CC0020;
+        unsafe {
+            let hdc_screen = GetDC(0);
+            if hdc_screen == 0 {
+                return None;
+            }
+            let sw = GetDeviceCaps(hdc_screen, HORZRES).max(1);
+            let sh = GetDeviceCaps(hdc_screen, VERTRES).max(1);
+            let hdc_mem = CreateCompatibleDC(hdc_screen);
+            let hbm = CreateCompatibleBitmap(hdc_screen, dw as i32, dh as i32);
+            if hdc_mem == 0 || hbm == 0 {
+                if hbm != 0 {
+                    DeleteObject(hbm);
+                }
+                if hdc_mem != 0 {
+                    DeleteDC(hdc_mem);
+                }
+                ReleaseDC(0, hdc_screen);
+                return None;
+            }
+            let old = SelectObject(hdc_mem, hbm);
+            let ok = StretchBlt(
+                hdc_mem, 0, 0, dw as i32, dh as i32, hdc_screen, 0, 0, sw, sh, SRCCOPY,
+            ) != 0;
+            let mut rgba = vec![0u8; (dw * dh * 4) as usize];
+            if ok {
+                let mut bi = BitmapInfo {
+                    bmi_header: BitmapInfoHeader {
+                        bi_size: std::mem::size_of::<BitmapInfoHeader>() as u32,
+                        bi_width: dw as i32,
+                        bi_height: -(dh as i32),
+                        bi_planes: 1,
+                        bi_bit_count: 32,
+                        bi_compression: 0,
+                        bi_size_image: 0,
+                        bi_x_pels_per_meter: 0,
+                        bi_y_pels_per_meter: 0,
+                        bi_clr_used: 0,
+                        bi_clr_important: 0,
+                    },
+                    bmi_colors: [0],
+                };
+                GetDIBits(hdc_mem, hbm, 0, dh, rgba.as_mut_ptr(), &mut bi, 0);
+                // Convert BGRA (Windows DIB) -> RGBA and make opaque
+                for px in rgba.as_chunks_mut::<4>().0 {
+                    px.swap(0, 2);
+                    px[3] = 255;
+                }
+            }
+            SelectObject(hdc_mem, old);
+            DeleteObject(hbm);
+            DeleteDC(hdc_mem);
+            ReleaseDC(0, hdc_screen);
+            if ok {
+                return Some(rgba);
+            }
+        }
+    }
+    let _ = (dw, dh);
+    None
+}
+
 pub fn is_foreground_overlapping(rx: i32, ry: i32, rw: i32, rh: i32) -> bool {
     #[cfg(windows)]
     {

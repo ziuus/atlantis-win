@@ -33,6 +33,8 @@ pub struct TodoWindow {
     pub width: u32,
     pub height: u32,
     pub is_compact: bool,
+    pub is_hovered: bool,
+    pub hover_effects: bool,
     pub power_save: bool,
     pub app_backdrop_solid: bool,
     pub is_window_overlapping: bool,
@@ -93,6 +95,8 @@ impl TodoWindow {
             width: TODO_W,
             height: TODO_H,
             is_compact: true,
+            is_hovered: false,
+            hover_effects: true,
             power_save: false,
             app_backdrop_solid: true,
             is_window_overlapping: false,
@@ -182,27 +186,38 @@ impl TodoWindow {
     pub fn handle_event(&mut self, event: &WindowEvent) -> bool {
         match event {
             WindowEvent::CursorEntered { .. } => {
+                self.is_hovered = true;
                 if self.is_compact {
                     self.is_compact = false;
                     self.size_spring.set_target(1.0);
+                    self.needs_redraw = true;
+                } else if self.hover_effects {
                     self.needs_redraw = true;
                 }
                 true
             }
             WindowEvent::CursorLeft { .. } => {
+                self.is_hovered = false;
+                self.cursor_pos = [-10.0, -10.0];
                 if !self.is_compact {
                     self.is_compact = true;
                     self.size_spring.set_target(0.0);
+                    self.needs_redraw = true;
+                } else if self.hover_effects {
                     self.needs_redraw = true;
                 }
                 true
             }
             WindowEvent::CursorMoved { position, .. } => {
+                self.is_hovered = true;
                 self.cursor_pos = [
                     position.x as f32 / self.width as f32,
                     position.y as f32 / self.height as f32,
                 ];
-                false
+                if self.hover_effects {
+                    self.needs_redraw = true;
+                }
+                self.hover_effects
             }
             WindowEvent::KeyboardInput { event: ke, .. }
                 if ke.state == ElementState::Pressed
@@ -275,6 +290,12 @@ impl TodoWindow {
         };
         let no_shadow = [0, 0, 0, 0];
 
+        let (px, py) = if self.hover_effects && self.is_hovered {
+            (self.cursor_pos[0], self.cursor_pos[1])
+        } else {
+            (-10.0, -10.0)
+        };
+
         if t <= 0.05 {
             let pending = self.tasks.iter().filter(|x| !x.done).count();
             let txt = format!("Tasks  ·  {}", pending);
@@ -303,7 +324,8 @@ impl TodoWindow {
                 )
                 .style_mode(eff_style)
                 .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
-                .element_type(27.0);
+                .element_type(27.0)
+                .pointer_pos(px, py);
             let _ = self.renderer.render(&[pill]);
             return;
         }
@@ -317,7 +339,7 @@ impl TodoWindow {
             32.0,
             11.0,
             col_dim,
-            FontWeight::Bold,
+            FontWeight::SemiBold,
         );
         for (i, item) in self.tasks.iter().take(6).enumerate() {
             let ry = 74.0 + i as f32 * 38.0;
@@ -332,7 +354,7 @@ impl TodoWindow {
                 13.0,
                 col_p,
                 no_shadow,
-                FontWeight::Bold,
+                FontWeight::SemiBold,
             );
             self.font.draw_text_centered_y(
                 &mut self.overlay,
@@ -344,7 +366,7 @@ impl TodoWindow {
                 12.5,
                 if item.done { col_dim } else { col_p },
                 no_shadow,
-                FontWeight::Medium,
+                FontWeight::SemiBold,
             );
         }
         self.renderer
@@ -361,7 +383,8 @@ impl TodoWindow {
             .blur(self.blur_radius)
             .style_mode(eff_style)
             .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
-            .element_type(27.0);
+            .element_type(27.0)
+            .pointer_pos(px, py);
         let _ = self.renderer.render(&[card]);
     }
 }

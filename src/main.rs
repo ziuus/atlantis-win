@@ -13,6 +13,7 @@ mod clock;
 mod dock;
 mod island;
 mod launcher;
+mod ripple;
 mod telemetry;
 mod todo;
 mod win_os;
@@ -21,6 +22,7 @@ use clock::ClockWindow;
 use dock::DockWindow;
 use island::{IslandAction, IslandWindow};
 use launcher::LauncherWindow;
+use ripple::RippleWindow;
 use telemetry::SysStats;
 use todo::TodoWindow;
 
@@ -60,10 +62,13 @@ fn handle_cli_if_present() -> Option<i32> {
             println!(
                 "atlantis-win {} — Liquid Glass Windows Desktop Shell\n\n\
                  USAGE:\n  \
-                   atlantis-win                 Start the desktop shell\n  \
-                   atlantis-win --version       Print version\n  \
-                   atlantis-win status          Show config path and theme settings\n  \
-                   atlantis-win eco <on|off>    Toggle power_save in config.json",
+                   atlantis-win                       Start the desktop shell\n  \
+                   atlantis-win --version             Print version\n  \
+                   atlantis-win status                Show config path and theme settings\n  \
+                   atlantis-win eco <on|off|toggle>   Toggle power_save in config.json\n  \
+                   atlantis-win hover <on|off|toggle> Toggle water edge hover optics\n  \
+                   atlantis-win launcher-details <on|off|toggle> Toggle Launcher side detail card\n  \
+                   atlantis-win launcher-descriptions <on|off|toggle> Toggle Launcher row descriptions",
                 env!("CARGO_PKG_VERSION")
             );
             Some(0)
@@ -104,6 +109,90 @@ fn handle_cli_if_present() -> Option<i32> {
                     let _ = std::fs::write(&cfg_path, s);
                 }
                 println!("power_save: {}", if next { "ON" } else { "OFF" });
+            }
+            Some(0)
+        }
+        "hover" | "hover_effects" | "hover-effects" | "water" => {
+            let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            if let Some(obj) = root.as_object_mut() {
+                let cur = obj
+                    .get("hover_effects")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(true);
+                let next = match arg {
+                    "on" | "true" | "1" => true,
+                    "off" | "false" | "0" => false,
+                    _ => !cur,
+                };
+                obj.insert("hover_effects".into(), serde_json::json!(next));
+                if let Ok(s) = serde_json::to_string_pretty(&root) {
+                    let _ = std::fs::write(&cfg_path, s);
+                }
+                println!("hover_effects: {}", if next { "ON" } else { "OFF" });
+            }
+            Some(0)
+        }
+        "launcher-descriptions" | "launcher_descriptions" | "descriptions" | "desc" => {
+            let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            if let Some(obj) = root.as_object_mut() {
+                let cur = obj
+                    .get("launcher_descriptions")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let next = match arg {
+                    "on" | "true" | "1" => true,
+                    "off" | "false" | "0" => false,
+                    _ => !cur,
+                };
+                obj.insert("launcher_descriptions".into(), serde_json::json!(next));
+                if let Ok(s) = serde_json::to_string_pretty(&root) {
+                    let _ = std::fs::write(&cfg_path, s);
+                }
+                println!("launcher_descriptions: {}", if next { "ON" } else { "OFF" });
+            }
+            Some(0)
+        }
+        "launcher-details" | "launcher_details" | "details" => {
+            let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            if let Some(obj) = root.as_object_mut() {
+                let cur = obj
+                    .get("launcher_details")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let next = match arg {
+                    "on" | "true" | "1" => true,
+                    "off" | "false" | "0" => false,
+                    _ => !cur,
+                };
+                obj.insert("launcher_details".into(), serde_json::json!(next));
+                if let Ok(s) = serde_json::to_string_pretty(&root) {
+                    let _ = std::fs::write(&cfg_path, s);
+                }
+                println!("launcher_details: {}", if next { "ON" } else { "OFF" });
             }
             Some(0)
         }
@@ -157,6 +246,7 @@ fn main() {
         wp_buf.as_deref(),
         is_light,
     );
+    let mut ripple = RippleWindow::new(&event_loop, &gpu, screen_w, screen_h);
 
     let cfg_path = win_os::data_dir().join("config.json");
     if let Ok(content) = std::fs::read_to_string(&cfg_path) {
@@ -213,9 +303,29 @@ fn main() {
                 dock.pure_bw = bw;
                 launcher.pure_bw = bw;
             }
+            let he = val
+                .get("hover_effects")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            island.hover_effects = he;
+            clock.hover_effects = he;
+            todo.hover_effects = he;
+            dock.hover_effects = he;
+            launcher.hover_effects = he;
+            let ld = val
+                .get("launcher_details")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            launcher.set_details(ld, false);
+            let ldesc = val
+                .get("launcher_descriptions")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            launcher.set_descriptions(ldesc, false);
         }
     }
 
+    let mut global_mods = winit::keyboard::ModifiersState::empty();
     let mut last_frame = Instant::now();
     let mut last_overlap_check = Instant::now() - Duration::from_secs(10);
 
@@ -225,10 +335,22 @@ fn main() {
                 elwt.exit();
                 return;
             }
+            if let WindowEvent::ModifiersChanged(m) = &event {
+                global_mods = m.state();
+            }
             if let WindowEvent::KeyboardInput { event: ref ke, .. } = event {
-                if ke.state == ElementState::Pressed && ke.logical_key == Key::Named(NamedKey::F2) {
-                    launcher.toggle();
-                    return;
+                if ke.state == ElementState::Pressed {
+                    if ke.logical_key == Key::Named(NamedKey::F2) {
+                        launcher.toggle();
+                        return;
+                    }
+                    if global_mods.control_key()
+                        && (global_mods.shift_key() || global_mods.alt_key())
+                        && matches!(ke.logical_key, Key::Character(ref c) if c.eq_ignore_ascii_case("w"))
+                    {
+                        ripple.trigger(None, wp_buf.as_deref());
+                        return;
+                    }
                 }
             }
             if window_id == launcher.window.id() {
@@ -250,6 +372,27 @@ fn main() {
                         todo.needs_redraw = true;
                         dock.needs_redraw = true;
                     }
+                    IslandAction::ToggleHoverEffects(he) => {
+                        clock.hover_effects = he;
+                        todo.hover_effects = he;
+                        dock.hover_effects = he;
+                        launcher.hover_effects = he;
+                        let mut root = std::fs::read_to_string(&cfg_path)
+                            .ok()
+                            .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                            .unwrap_or_else(|| serde_json::json!({}));
+                        root["hover_effects"] = serde_json::json!(he);
+                        if let Ok(s) = serde_json::to_string_pretty(&root) {
+                            let _ = std::fs::write(&cfg_path, s);
+                        }
+                        island.needs_redraw = true;
+                        clock.needs_redraw = true;
+                        todo.needs_redraw = true;
+                        dock.needs_redraw = true;
+                        if launcher.is_open {
+                            launcher.needs_redraw = true;
+                        }
+                    }
                     IslandAction::ToggleAppBg(ab) => {
                         clock.app_backdrop_solid = ab;
                         todo.app_backdrop_solid = ab;
@@ -269,10 +412,32 @@ fn main() {
                         dock.needs_redraw = true;
                     }
                     IslandAction::ToggleLauncher => launcher.toggle(),
+                    IslandAction::TriggerRipple => ripple.trigger(None, wp_buf.as_deref()),
                     IslandAction::None => {}
                 }
             } else if window_id == clock.window.id() {
                 clock.handle_event(&event, &mut stats);
+                if clock.pending_ripple {
+                    clock.pending_ripple = false;
+                    ripple.trigger(None, wp_buf.as_deref());
+                }
+                if clock.power_changed {
+                    clock.power_changed = false;
+                    let ps = clock.power_save;
+                    island.power_save = ps;
+                    todo.power_save = ps;
+                    dock.power_save = ps;
+                    launcher.power_save = ps;
+                    island.renderer.set_power_save(ps);
+                    clock.renderer.set_power_save(ps);
+                    todo.renderer.set_power_save(ps);
+                    dock.renderer.set_power_save(ps);
+                    launcher.renderer.set_power_save(ps);
+                    island.needs_redraw = true;
+                    clock.needs_redraw = true;
+                    todo.needs_redraw = true;
+                    dock.needs_redraw = true;
+                }
             } else if window_id == todo.window.id() {
                 todo.handle_event(&event);
             } else if window_id == dock.window.id() {
@@ -316,6 +481,7 @@ fn main() {
             let a_c = clock.update_physics(dt);
             let a_t = todo.update_physics(dt);
             let a_l = launcher.update_physics(dt);
+            let a_r = ripple.update_physics();
 
             if a_i || island.needs_redraw {
                 island.draw(&stats);
@@ -337,8 +503,11 @@ fn main() {
                 launcher.draw();
                 launcher.needs_redraw = false;
             }
+            if a_r || ripple.needs_redraw {
+                ripple.draw();
+            }
 
-            let animating = a_i || a_c || a_t || a_l;
+            let animating = a_i || a_c || a_t || a_l || a_r;
             if animating {
                 elwt.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
             } else {
