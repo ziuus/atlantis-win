@@ -195,9 +195,9 @@ impl LauncherWindow {
             sel_y_spring: Spring::with_params(
                 LIST_TOP_Y + ROW_H * 0.5,
                 SpringParams {
-                    stiffness: 780.0,
-                    damping: 44.0,
-                    mass: 0.65,
+                    stiffness: 420.0,
+                    damping: 24.5,
+                    mass: 0.72,
                     initial_velocity: 0.0,
                     epsilon: 0.25,
                 },
@@ -1240,8 +1240,8 @@ impl LauncherWindow {
                 self.height,
                 row_cx,
                 sel_y,
-                l.list_w * 0.5 - 1.0,
-                ROW_H * 0.5 - 3.0,
+                l.list_w * 0.5 - 10.0,
+                ROW_H * 0.5 - 4.0,
                 16.0,
                 sel_fill,
             );
@@ -1251,8 +1251,8 @@ impl LauncherWindow {
                 self.height,
                 row_cx,
                 sel_y,
-                l.list_w * 0.5 - 1.0,
-                ROW_H * 0.5 - 3.0,
+                l.list_w * 0.5 - 10.0,
+                ROW_H * 0.5 - 4.0,
                 16.0,
                 0.9,
                 sel_stroke,
@@ -1261,11 +1261,11 @@ impl LauncherWindow {
                 buf,
                 self.width,
                 self.height,
-                LIST_X + 8.0,
+                LIST_X + 19.0,
                 sel_y,
-                1.8,
-                12.5,
-                1.8,
+                1.6,
+                11.0,
+                1.6,
                 col_acc,
             );
             if !self.show_details {
@@ -1280,15 +1280,15 @@ impl LauncherWindow {
                             }
                         }
                     };
-                    let cw = self.font.measure_text(cta, 11.5, FontWeight::SemiBold);
+                    let cw = self.font.measure_text(cta, 13.5, FontWeight::SemiBold);
                     self.font.draw_text_centered_y(
                         buf,
                         self.width,
                         self.height,
                         cta,
-                        LIST_X + l.list_w - 18.0 - cw,
+                        LIST_X + l.list_w - 26.0 - cw,
                         sel_y,
-                        11.5,
+                        13.5,
                         col_acc,
                         no_shadow,
                         FontWeight::SemiBold,
@@ -1559,7 +1559,7 @@ impl LauncherWindow {
             &foot,
             PANEL_X + l.panel_w * 0.5,
             FOOTER_TEXT_Y,
-            10.5,
+            13.5,
             col_dim,
             no_shadow,
             FontWeight::SemiBold,
