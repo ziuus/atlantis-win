@@ -504,37 +504,10 @@ impl LauncherWindow {
         ]
     }
 
-    fn eval_math(expr: &str) -> Option<String> {
-        let clean: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
-        if clean.is_empty()
-            || !clean
-                .chars()
-                .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '*' | '/' | '.'))
-            || !clean.chars().any(|c| matches!(c, '+' | '-' | '*' | '/'))
-        {
-            return None;
-        }
-        let val = eval_expr_add_sub(&clean)?;
-        if val.is_finite() {
-            if (val - val.round()).abs() < 1e-6 {
-                Some(format!("{}", val.round() as i64))
-            } else {
-                Some(
-                    format!("{:.4}", val)
-                        .trim_end_matches('0')
-                        .trim_end_matches('.')
-                        .to_string(),
-                )
-            }
-        } else {
-            None
-        }
-    }
-
     fn refilter(&mut self) {
         self.filtered.clear();
         let q = self.query.trim().to_lowercase();
-        if let Some(ans) = Self::eval_math(&self.query) {
+        if let Some(ans) = crate::calculator::eval_math(&self.query) {
             self.filtered.push(SearchResult::Calc {
                 expr: self.query.trim().to_string(),
                 value: ans,
@@ -633,7 +606,7 @@ impl LauncherWindow {
     fn search_pills(&self, l: &WinLauncherLayout) -> SearchPills {
         let mode_lbl = if self.query.trim().starts_with('>') {
             "Actions"
-        } else if Self::eval_math(&self.query).is_some() {
+        } else if crate::calculator::eval_math(&self.query).is_some() {
             "Math"
         } else {
             "Apps"
@@ -1566,55 +1539,4 @@ impl LauncherWindow {
         );
         self.overlay = owned_buf;
     }
-}
-
-fn eval_expr_add_sub(s: &str) -> Option<f64> {
-    let mut terms = Vec::new();
-    let mut ops = Vec::new();
-    let mut start = 0usize;
-    let bytes = s.as_bytes();
-    for i in 0..bytes.len() {
-        if (bytes[i] == b'+' || bytes[i] == b'-') && i > start {
-            terms.push(eval_expr_mul_div(&s[start..i])?);
-            ops.push(bytes[i]);
-            start = i + 1;
-        }
-    }
-    terms.push(eval_expr_mul_div(&s[start..])?);
-    let mut acc = terms[0];
-    for (idx, &op) in ops.iter().enumerate() {
-        if op == b'+' {
-            acc += terms[idx + 1];
-        } else {
-            acc -= terms[idx + 1];
-        }
-    }
-    Some(acc)
-}
-
-fn eval_expr_mul_div(s: &str) -> Option<f64> {
-    let mut factors = Vec::new();
-    let mut ops = Vec::new();
-    let mut start = 0usize;
-    let bytes = s.as_bytes();
-    for i in 0..bytes.len() {
-        if (bytes[i] == b'*' || bytes[i] == b'/') && i > start {
-            factors.push(s[start..i].parse::<f64>().ok()?);
-            ops.push(bytes[i]);
-            start = i + 1;
-        }
-    }
-    factors.push(s[start..].parse::<f64>().ok()?);
-    let mut acc = factors[0];
-    for (idx, &op) in ops.iter().enumerate() {
-        if op == b'*' {
-            acc *= factors[idx + 1];
-        } else {
-            if factors[idx + 1].abs() < 1e-12 {
-                return None;
-            }
-            acc /= factors[idx + 1];
-        }
-    }
-    Some(acc)
 }

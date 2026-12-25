@@ -9,6 +9,7 @@ use winit::event::{ElementState, Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 
+mod calculator;
 mod clock;
 mod dock;
 mod island;
