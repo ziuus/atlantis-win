@@ -10,8 +10,9 @@ Physical optical **Liquid Glass** desktop shell for **Windows 10 / 11**, powered
 - **Top-Center Dynamic Island**: Notifications, Control Center (`Eco` Power Save, `App BG: Solid`, `Theme`, Volume), System Overview.
 - **Top-Left Control Hub**: 4 pinned modular boxes + smooth **`More (4)`** expansion + **`Customize`** reorder/visibility (`Audio`, `Display`, `Connectivity`, `System Tools`).
 - **Top-Right Tasks**: Compact pill + interactive task checklist (`%LOCALAPPDATA%\atlantis\todos.json`).
-- **Bottom Dock**: Glass dock with hover highlights and instant app/launcher triggers.
+- **Bottom Dock**: Glass dock with crisp `Lanczos3`-mipmapped **`Color`** (default) and pure monochrome Clear **`Glass`** squircle icons (right-click dock to toggle live, or `atlantis-win dock-icons <color|glass|toggle>`).
 - **2-Card Spatial Launcher**: Start Menu `.lnk` search, live inspector, math evaluator, and `>` system actions (`F2` or Dock button).
+- **Adaptive Wallpaper Accent & Theme CLI**: Automatic 24-bin wallpaper accent extraction, plus `atlantis-win style <liquid|frost|solid>`, `atlantis-win theme <auto|dark|light>`, and `atlantis-win eco <on|off|toggle>`.
 
 ## Ecosystem
 

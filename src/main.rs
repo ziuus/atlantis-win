@@ -70,6 +70,8 @@ fn handle_cli_if_present() -> Option<i32> {
                    atlantis-win status                Show config path and theme settings\n  \
                    atlantis-win eco <on|off|toggle>   Toggle power_save in config.json\n  \
                    atlantis-win style <liquid|frost|solid> Set glass/solid mode (Reduce Transparency)\n  \
+                   atlantis-win theme <auto|dark|light> Set theme mode\n  \
+                   atlantis-win dock-icons <color|glass|toggle> Set Dock icon style\n  \
                    atlantis-win hover <on|off|toggle> Toggle water edge hover optics\n  \
                    atlantis-win launcher-details <on|off|toggle> Toggle Launcher side detail card\n  \
                    atlantis-win launcher-descriptions <on|off|toggle> Toggle Launcher row descriptions",
@@ -139,6 +141,71 @@ fn handle_cli_if_present() -> Option<i32> {
                 let _ = std::fs::write(&cfg_path, s);
             }
             println!("style_mode: {label} ({mode_num})");
+            Some(0)
+        }
+        "theme" => {
+            let arg = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "auto".to_string());
+            let (mode_num, label) = match arg.as_str() {
+                "dark" | "1" => (1u64, "Dark"),
+                "light" | "2" => (2u64, "Light"),
+                _ => (0u64, "Auto"),
+            };
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            root["theme_mode"] = serde_json::json!(mode_num);
+            if let Ok(s) = serde_json::to_string_pretty(&root) {
+                let _ = std::fs::write(&cfg_path, s);
+            }
+            println!("theme_mode: {label} ({mode_num})");
+            Some(0)
+        }
+        "dock-icons" | "dock_icons" => {
+            let arg = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "toggle".to_string());
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            if let Some(obj) = root.as_object_mut() {
+                let dock_entry = obj.entry("dock").or_insert_with(|| serde_json::json!({}));
+                if let Some(dock_obj) = dock_entry.as_object_mut() {
+                    let cur = dock_obj
+                        .get("icon_style")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("color");
+                    let next = match arg.as_str() {
+                        "color" | "colour" => "color",
+                        "glass" | "liquid" | "clear" => "glass",
+                        _ => {
+                            if cur == "glass" {
+                                "color"
+                            } else {
+                                "glass"
+                            }
+                        }
+                    };
+                    dock_obj.insert("icon_style".into(), serde_json::json!(next));
+                    if let Ok(s) = serde_json::to_string_pretty(&root) {
+                        let _ = std::fs::write(&cfg_path, s);
+                    }
+                    println!("dock.icon_style: {next}");
+                }
+            }
             Some(0)
         }
         "hover" | "hover_effects" | "hover-effects" | "water" => {
