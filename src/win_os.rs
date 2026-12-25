@@ -59,26 +59,53 @@ pub fn scan_apps() -> Vec<WinApp> {
     apps
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 fn collect_lnk_recursive(dir: &std::path::Path, out: &mut Vec<WinApp>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let p = entry.path();
-        if p.is_dir() {
-            collect_lnk_recursive(&p, out);
-        } else if p.extension().and_then(|e| e.to_str()) == Some("lnk") {
-            if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
-                if !stem.to_lowercase().contains("uninstall") {
-                    out.push(WinApp {
-                        name: stem.to_string(),
-                        target: p.to_string_lossy().to_string(),
-                        comment: "Start Menu Application".into(),
-                        is_action: false,
-                    });
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        // Start Menu shortcuts are ordinary .lnk files. Do not follow
+        // filesystem links outside the tree or recurse through a cycle.
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                // Junctions and other directory reparse points may still be
+                // reported as directories: skip them before recursing.
+                const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+                let Ok(metadata) = entry.metadata() else {
+                    continue;
+                };
+                if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                    continue;
                 }
             }
+            collect_lnk_recursive(&p, out);
+        } else if file_type.is_file()
+            && p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+        {
+            let Some(stem) = p.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if stem.to_lowercase().contains("uninstall") {
+                continue;
+            }
+            out.push(WinApp {
+                name: stem.to_string(),
+                target: p.to_string_lossy().to_string(),
+                comment: "Start Menu Application".into(),
+                is_action: false,
+            });
         }
     }
 }
@@ -434,4 +461,79 @@ pub fn is_foreground_overlapping(rx: i32, ry: i32, rw: i32, rh: i32) -> bool {
     }
     let _ = (rx, ry, rw, rh);
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir()
+                .join(format!("atlantis-win-scan-{name}-{}", std::process::id()));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn file(&self, relative: &str) {
+            let path = self.0.join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"fixture").unwrap();
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn names(dir: &std::path::Path) -> Vec<String> {
+        let mut apps = Vec::new();
+        collect_lnk_recursive(dir, &mut apps);
+        let mut names: Vec<_> = apps.into_iter().map(|app| app.name).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn ordinary_and_nested_shortcuts_are_found() {
+        let f = Fixture::new("ordinary");
+        f.file("Editor.lnk");
+        f.file("Tools/Terminal.lnk");
+        f.file("Other.txt");
+        f.file("Uninstall Editor.lnk");
+        assert_eq!(names(&f.0), ["Editor", "Terminal"]);
+    }
+
+    #[test]
+    fn mixed_case_windows_shortcut_extensions_are_found() {
+        let f = Fixture::new("case");
+        f.file("Editor.LNK");
+        f.file("Tools/Terminal.LnK");
+        f.file("Uninstall Editor.LNK");
+        f.file("Other.LnK.txt");
+        assert_eq!(names(&f.0), ["Editor", "Terminal"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_directory_does_not_escape_scan_root() {
+        let f = Fixture::new("scan-root");
+        let outside = Fixture::new("scan-outside");
+        f.file("Editor.lnk");
+        outside.file("Outside.lnk");
+        std::os::unix::fs::symlink(&outside.0, f.0.join("Linked")).unwrap();
+        assert_eq!(names(&f.0), ["Editor"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn filesystem_link_is_not_a_windows_shortcut() {
+        let f = Fixture::new("file-link");
+        f.file("Editor.lnk");
+        std::os::unix::fs::symlink(f.0.join("Editor.lnk"), f.0.join("Alias.lnk")).unwrap();
+        assert_eq!(names(&f.0), ["Editor"]);
+    }
 }
