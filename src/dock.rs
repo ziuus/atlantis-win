@@ -40,8 +40,10 @@ pub struct DockWindow {
     pub hovered_idx: Option<usize>,
     pub items: Vec<DockItem>,
     pub icon_style: crate::glass_icons::DockIconStyle,
-    pub glass_icon_cache:
-        std::collections::HashMap<(String, crate::glass_icons::DockIconStyle, bool), Vec<u8>>,
+    pub glass_icon_cache: std::collections::HashMap<
+        (String, crate::glass_icons::DockIconStyle, bool),
+        crate::glass_icons::IconMip,
+    >,
     pub needs_redraw: bool,
 }
 
@@ -260,8 +262,8 @@ impl DockWindow {
             }
             let style = self.icon_style;
             let key = (format!("{}|{}", item.icon, item.target), style, is_light);
-            let rgba = self.glass_icon_cache.entry(key).or_insert_with(|| {
-                crate::glass_icons::render_dock_icon_rgba(
+            let mip = self.glass_icon_cache.entry(key).or_insert_with(|| {
+                crate::glass_icons::render_dock_icon_mip(
                     item.icon,
                     item.icon,
                     item.target,
@@ -269,12 +271,12 @@ impl DockWindow {
                     is_light,
                 )
             });
-            crate::glass_icons::blit_icon_rgba(
+            crate::glass_icons::blit_icon_mip(
                 &mut self.overlay,
                 (self.width, self.height),
-                rgba,
-                (cx, if hovered { cy - 3.0 } else { cy }),
-                48.0 * scale,
+                mip,
+                (cx.round(), if hovered { cy - 3.0 } else { cy.round() }),
+                46.0 * scale,
                 1.0,
             );
         }
