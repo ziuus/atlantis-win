@@ -1023,21 +1023,32 @@ impl LauncherWindow {
             [225, 234, 248, (225.0 * t) as u8]
         };
         let ac = self.accent_color;
-        let col_acc = if self.pure_bw {
-            if is_light {
-                [0, 0, 0, (235.0 * t) as u8]
-            } else if ac == [0, 0, 0] {
-                [255, 255, 255, (235.0 * t) as u8]
-            } else {
-                [ac[0], ac[1], ac[2], (235.0 * t) as u8]
-            }
+        let ac_luma =
+            (0.2126 * ac[0] as f32 + 0.7152 * ac[1] as f32 + 0.0722 * ac[2] as f32) / 255.0;
+        let col_acc = if self.pure_bw || ac == [0, 0, 0] {
+            col_ink
         } else if is_light {
-            [ac[0], ac[1], ac[2], (235.0 * t) as u8]
+            if ac_luma > 0.48 {
+                let s = 0.42 / ac_luma.max(0.01);
+                [
+                    (ac[0] as f32 * s).min(255.0) as u8,
+                    (ac[1] as f32 * s).min(255.0) as u8,
+                    (ac[2] as f32 * s).min(255.0) as u8,
+                    (240.0 * t) as u8,
+                ]
+            } else {
+                [ac[0], ac[1], ac[2], (240.0 * t) as u8]
+            }
+        } else if ac_luma < 0.62 {
+            let k = ((0.68 - ac_luma) / 0.68).clamp(0.0, 1.0);
+            [
+                (ac[0] as f32 + (255.0 - ac[0] as f32) * k).round() as u8,
+                (ac[1] as f32 + (255.0 - ac[1] as f32) * k).round() as u8,
+                (ac[2] as f32 + (255.0 - ac[2] as f32) * k).round() as u8,
+                (245.0 * t) as u8,
+            ]
         } else {
-            let lr = (ac[0] as u16 + 97).min(255) as u8;
-            let lg = (ac[1] as u16 + 82).min(255) as u8;
-            let lb = (ac[2] as u16 + 31).min(255) as u8;
-            [lr, lg, lb, (235.0 * t) as u8]
+            [ac[0], ac[1], ac[2], (245.0 * t) as u8]
         };
         let rim = if is_light {
             [0, 0, 0, (42.0 * t) as u8]

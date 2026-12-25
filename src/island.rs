@@ -533,22 +533,102 @@ impl IslandWindow {
                     }
                 }
                 IslandPage::SystemOverview | IslandPage::Compact => {
-                    let line = format!(
-                        "CPU {}%   ·   RAM {:.1}/{:.1} GB   ·   Disk {}%",
-                        stats.cpu_pct, stats.ram_used_gb, stats.ram_total_gb, stats.disk_pct
-                    );
-                    self.font.draw_text_centered(
-                        &mut self.overlay,
-                        self.width,
-                        self.height,
-                        &line,
-                        cx,
-                        82.0,
-                        13.0,
-                        col_ink,
-                        no_shadow,
-                        FontWeight::SemiBold,
-                    );
+                    let ram_ratio =
+                        (stats.ram_used_gb / stats.ram_total_gb.max(0.1)).clamp(0.0, 1.0);
+                    let cols = [
+                        (
+                            "CPU",
+                            format!("{}%", stats.cpu_pct),
+                            stats.cpu_pct as f32 / 100.0,
+                        ),
+                        ("Memory", format!("{:.1}G", stats.ram_used_gb), ram_ratio),
+                        (
+                            "Disk",
+                            format!("{}%", stats.disk_pct),
+                            stats.disk_pct as f32 / 100.0,
+                        ),
+                    ];
+                    let col_w = 132.0f32;
+                    let start_x = cx - col_w;
+                    let div_col = if is_light {
+                        [0, 0, 0, 22]
+                    } else {
+                        [255, 255, 255, 22]
+                    };
+                    let track_c = if is_light {
+                        [0, 0, 0, 26]
+                    } else {
+                        [255, 255, 255, 32]
+                    };
+                    let bar_c = if is_light {
+                        [18, 24, 34, 225]
+                    } else {
+                        [245, 248, 255, 225]
+                    };
+                    for (i, (lbl, val, ratio)) in cols.iter().enumerate() {
+                        let col_cx = start_x + (i as f32) * col_w;
+                        if i > 0 {
+                            UIFont::draw_rounded_rect_fill(
+                                &mut self.overlay,
+                                self.width,
+                                self.height,
+                                col_cx - col_w * 0.5,
+                                80.0,
+                                0.6,
+                                20.0,
+                                0.6,
+                                div_col,
+                            );
+                        }
+                        self.font.draw_text_centered(
+                            &mut self.overlay,
+                            self.width,
+                            self.height,
+                            val,
+                            col_cx,
+                            68.0,
+                            18.0,
+                            col_ink,
+                            no_shadow,
+                            FontWeight::SemiBold,
+                        );
+                        self.font.draw_text_centered(
+                            &mut self.overlay,
+                            self.width,
+                            self.height,
+                            lbl,
+                            col_cx,
+                            86.0,
+                            11.5,
+                            col_dim,
+                            no_shadow,
+                            FontWeight::Medium,
+                        );
+                        let bar_w = col_w - 36.0;
+                        let fill_w = (bar_w * ratio.clamp(0.06, 1.0)).max(3.0);
+                        UIFont::draw_rounded_rect_fill(
+                            &mut self.overlay,
+                            self.width,
+                            self.height,
+                            col_cx,
+                            101.0,
+                            bar_w * 0.5,
+                            1.3,
+                            1.3,
+                            track_c,
+                        );
+                        UIFont::draw_rounded_rect_fill(
+                            &mut self.overlay,
+                            self.width,
+                            self.height,
+                            (col_cx - bar_w * 0.5) + fill_w * 0.5,
+                            101.0,
+                            fill_w * 0.5,
+                            1.3,
+                            1.3,
+                            bar_c,
+                        );
+                    }
                 }
             }
 
