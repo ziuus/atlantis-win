@@ -39,7 +39,9 @@ pub struct DockWindow {
     pub cursor_pos: [f32; 2],
     pub hovered_idx: Option<usize>,
     pub items: Vec<DockItem>,
-    pub glass_icon_cache: std::collections::HashMap<(String, bool), Vec<u8>>,
+    pub icon_style: crate::glass_icons::DockIconStyle,
+    pub glass_icon_cache:
+        std::collections::HashMap<(String, crate::glass_icons::DockIconStyle, bool), Vec<u8>>,
     pub needs_redraw: bool,
 }
 
@@ -125,6 +127,7 @@ impl DockWindow {
                     target: "ms-settings:",
                 },
             ],
+            icon_style: crate::glass_icons::DockIconStyle::Color,
             glass_icon_cache: std::collections::HashMap::new(),
             needs_redraw: true,
         }
@@ -194,6 +197,20 @@ impl DockWindow {
                 }
                 None
             }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let mut next = self.icon_style.next();
+                if next == crate::glass_icons::DockIconStyle::App {
+                    next = crate::glass_icons::DockIconStyle::Color;
+                }
+                self.icon_style = next;
+                eprintln!("[atlantis-win] dock icon_style = {}", next.as_str());
+                self.needs_redraw = true;
+                None
+            }
             _ => None,
         }
     }
@@ -241,12 +258,14 @@ impl DockWindow {
                     bg,
                 );
             }
-            let key = (format!("{}|{}", item.icon, item.target), is_light);
+            let style = self.icon_style;
+            let key = (format!("{}|{}", item.icon, item.target), style, is_light);
             let rgba = self.glass_icon_cache.entry(key).or_insert_with(|| {
-                crate::glass_icons::render_glass_icon_rgba(
+                crate::glass_icons::render_dock_icon_rgba(
                     item.icon,
                     item.icon,
                     item.target,
+                    style,
                     is_light,
                 )
             });

@@ -349,6 +349,13 @@ fn main() {
             todo.hover_effects = he;
             dock.hover_effects = he;
             launcher.hover_effects = he;
+            if let Some(st) = val
+                .get("dock")
+                .and_then(|d| d.get("icon_style"))
+                .and_then(|v| v.as_str())
+            {
+                dock.icon_style = glass_icons::DockIconStyle::from_str(st);
+            }
             let ld = val
                 .get("launcher_details")
                 .and_then(|v| v.as_bool())
