@@ -39,6 +39,7 @@ pub struct DockWindow {
     pub cursor_pos: [f32; 2],
     pub hovered_idx: Option<usize>,
     pub items: Vec<DockItem>,
+    pub glass_icon_cache: std::collections::HashMap<(String, bool), Vec<u8>>,
     pub needs_redraw: bool,
 }
 
@@ -124,6 +125,7 @@ impl DockWindow {
                     target: "ms-settings:",
                 },
             ],
+            glass_icon_cache: std::collections::HashMap::new(),
             needs_redraw: true,
         }
     }
@@ -215,70 +217,47 @@ impl DockWindow {
         };
         let step = (self.width as f32 - 48.0) / self.items.len() as f32;
         let cy = self.height as f32 * 0.5;
+        let _ = col;
 
         for (i, item) in self.items.iter().enumerate() {
             let cx = 24.0 + step * (i as f32 + 0.5);
-            if self.hovered_idx == Some(i) {
+            let hovered = self.hovered_idx == Some(i);
+            let scale = if hovered { 1.14 } else { 1.0 };
+            if hovered {
                 let bg = if is_light {
-                    [0, 0, 0, 22]
+                    [0, 0, 0, 16]
                 } else {
-                    [255, 255, 255, 34]
+                    [255, 255, 255, 26]
                 };
                 UIFont::draw_rounded_rect_fill(
                     &mut self.overlay,
                     self.width,
                     self.height,
                     cx,
-                    cy,
-                    22.0,
-                    22.0,
-                    12.0,
+                    cy - 2.0,
+                    24.0 * scale,
+                    24.0 * scale,
+                    13.0 * scale,
                     bg,
                 );
             }
-            match item.icon {
-                "terminal" => UIFont::draw_terminal_icon(
-                    &mut self.overlay,
-                    self.width,
-                    self.height,
-                    cx,
-                    cy,
-                    col,
-                ),
-                "browser" => UIFont::draw_browser_icon(
-                    &mut self.overlay,
-                    self.width,
-                    self.height,
-                    cx,
-                    cy,
-                    col,
-                ),
-                "folder" => UIFont::draw_folder_icon(
-                    &mut self.overlay,
-                    self.width,
-                    self.height,
-                    cx,
-                    cy,
-                    col,
-                ),
-                "editor" => UIFont::draw_editor_icon(
-                    &mut self.overlay,
-                    self.width,
-                    self.height,
-                    cx,
-                    cy,
-                    col,
-                ),
-                "settings" => UIFont::draw_settings_icon(
-                    &mut self.overlay,
-                    self.width,
-                    self.height,
-                    cx,
-                    cy,
-                    col,
-                ),
-                _ => UIFont::draw_cpu_icon(&mut self.overlay, self.width, self.height, cx, cy, col),
-            }
+            let key = (format!("{}|{}", item.icon, item.target), is_light);
+            let rgba = self.glass_icon_cache.entry(key).or_insert_with(|| {
+                crate::glass_icons::render_glass_icon_rgba(
+                    item.icon,
+                    item.icon,
+                    item.target,
+                    is_light,
+                )
+            });
+            crate::glass_icons::blit_icon_rgba(
+                &mut self.overlay,
+                (self.width, self.height),
+                rgba,
+                (cx, if hovered { cy - 3.0 } else { cy }),
+                48.0 * scale,
+                1.0,
+            );
         }
 
         self.renderer

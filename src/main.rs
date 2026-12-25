@@ -12,6 +12,7 @@ use winit::keyboard::{Key, NamedKey};
 mod calculator;
 mod clock;
 mod dock;
+mod glass_icons;
 mod island;
 mod launcher;
 mod ripple;
