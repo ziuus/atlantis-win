@@ -16,6 +16,7 @@ mod island;
 mod launcher;
 mod ripple;
 mod telemetry;
+mod theme;
 mod todo;
 mod win_os;
 
@@ -67,6 +68,7 @@ fn handle_cli_if_present() -> Option<i32> {
                    atlantis-win --version             Print version\n  \
                    atlantis-win status                Show config path and theme settings\n  \
                    atlantis-win eco <on|off|toggle>   Toggle power_save in config.json\n  \
+                   atlantis-win style <liquid|frost|solid> Set glass/solid mode (Reduce Transparency)\n  \
                    atlantis-win hover <on|off|toggle> Toggle water edge hover optics\n  \
                    atlantis-win launcher-details <on|off|toggle> Toggle Launcher side detail card\n  \
                    atlantis-win launcher-descriptions <on|off|toggle> Toggle Launcher row descriptions",
@@ -111,6 +113,31 @@ fn handle_cli_if_present() -> Option<i32> {
                 }
                 println!("power_save: {}", if next { "ON" } else { "OFF" });
             }
+            Some(0)
+        }
+        "style" | "mode" | "solid" | "transparency" => {
+            let arg = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "solid".to_string());
+            let (mode_num, label) = match arg.as_str() {
+                "solid" | "opaque" | "0" | "off" => (0.0f64, "Solid"),
+                "frost" | "frosted" | "blur" | "1" => (1.0f64, "Frost"),
+                _ => (2.0f64, "Liquid"),
+            };
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            root["style_mode"] = serde_json::json!(mode_num);
+            if let Ok(s) = serde_json::to_string_pretty(&root) {
+                let _ = std::fs::write(&cfg_path, s);
+            }
+            println!("style_mode: {label} ({mode_num})");
             Some(0)
         }
         "hover" | "hover_effects" | "hover-effects" | "water" => {
@@ -205,7 +232,7 @@ fn main() {
     if let Some(code) = handle_cli_if_present() {
         std::process::exit(code);
     }
-    UIFont::set_global_scale(1.12);
+    UIFont::set_global_scale(1.08);
     let event_loop = EventLoop::new().expect("create winit event loop");
     let gpu = pollster::block_on(SharedGpu::new()).expect("init SharedGpu");
 
@@ -248,6 +275,14 @@ fn main() {
         is_light,
     );
     let mut ripple = RippleWindow::new(&event_loop, &gpu, screen_w, screen_h);
+    if let Some(wp) = wp_buf.as_deref() {
+        let auto_accent = theme::extract_wallpaper_accent(wp, screen_w, screen_h);
+        island.accent_color = auto_accent;
+        clock.accent_color = auto_accent;
+        todo.accent_color = auto_accent;
+        dock.accent_color = auto_accent;
+        launcher.accent_color = auto_accent;
+    }
 
     let cfg_path = win_os::data_dir().join("config.json");
     if let Ok(content) = std::fs::read_to_string(&cfg_path) {
