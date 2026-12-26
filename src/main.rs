@@ -9,6 +9,7 @@ use winit::event::{ElementState, Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 
+mod appearance;
 mod calculator;
 mod clock;
 mod dock;
@@ -70,6 +71,8 @@ fn handle_cli_if_present() -> Option<i32> {
                    atlantis-win status                Show config path and theme settings\n  \
                    atlantis-win eco <on|off|toggle>   Toggle power_save in config.json\n  \
                    atlantis-win style <liquid|frost|solid> Set glass/solid mode (Reduce Transparency)\n  \
+                   atlantis-win layout <unified|fragmented|toggle> Set panel layout mode\n  \
+                   atlantis-win sub-glass <flat|glass|toggle> Set nested control material\n  \
                    atlantis-win theme <auto|dark|light> Set theme mode\n  \
                    atlantis-win dock-icons <color|glass|toggle> Set Dock icon style\n  \
                    atlantis-win hover <on|off|toggle> Toggle water edge hover optics\n  \
@@ -166,6 +169,66 @@ fn handle_cli_if_present() -> Option<i32> {
                 let _ = std::fs::write(&cfg_path, s);
             }
             println!("theme_mode: {label} ({mode_num})");
+            Some(0)
+        }
+        "layout" | "panel-layout" | "panel_layout" => {
+            let arg = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "toggle".to_string());
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            let cur = root
+                .get("panel_layout")
+                .and_then(|v| v.as_str())
+                .map(appearance::PanelLayout::from_str)
+                .unwrap_or_default();
+            let next = match arg.as_str() {
+                "unified" | "card" | "single" => appearance::PanelLayout::Unified,
+                "fragmented" | "split" | "floating" => appearance::PanelLayout::Fragmented,
+                _ => cur.next(),
+            };
+            root["panel_layout"] = serde_json::json!(next.as_str());
+            if let Ok(s) = serde_json::to_string_pretty(&root) {
+                let _ = std::fs::write(&cfg_path, s);
+            }
+            println!("panel_layout: {}", next.as_str());
+            Some(0)
+        }
+        "sub-glass" | "sub_glass" | "subglass" => {
+            let arg = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "toggle".to_string());
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            let cur = root
+                .get("sub_glass")
+                .and_then(|v| v.as_str())
+                .map(appearance::SubGlassMode::from_str)
+                .unwrap_or_default();
+            let next = match arg.as_str() {
+                "flat" | "fill" => appearance::SubGlassMode::Flat,
+                "glass" | "liquid" | "nested" => appearance::SubGlassMode::Glass,
+                _ => cur.next(),
+            };
+            root["sub_glass"] = serde_json::json!(next.as_str());
+            if let Ok(s) = serde_json::to_string_pretty(&root) {
+                let _ = std::fs::write(&cfg_path, s);
+            }
+            println!("sub_glass: {}", next.as_str());
             Some(0)
         }
         "dock-icons" | "dock_icons" => {
@@ -370,6 +433,16 @@ fn main() {
                 todo.style_mode = s;
                 dock.style_mode = s;
                 launcher.style_mode = s;
+            }
+            if let Some(pl_s) = val.get("panel_layout").and_then(|v| v.as_str()) {
+                let pl = appearance::PanelLayout::from_str(pl_s);
+                island.panel_layout = pl;
+                todo.panel_layout = pl;
+            }
+            if let Some(sg_s) = val.get("sub_glass").and_then(|v| v.as_str()) {
+                let sg = appearance::SubGlassMode::from_str(sg_s);
+                island.sub_glass = sg;
+                todo.sub_glass = sg;
             }
             if let Some(ct) = val.get("color_theme").and_then(|v| v.as_str()) {
                 let (bw, ac) = match ct.to_lowercase().as_str() {

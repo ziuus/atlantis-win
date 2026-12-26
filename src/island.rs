@@ -57,6 +57,8 @@ pub struct IslandWindow {
     pub app_backdrop_solid: bool,
     pub is_window_overlapping: bool,
     pub style_mode: f32,
+    pub panel_layout: crate::appearance::PanelLayout,
+    pub sub_glass: crate::appearance::SubGlassMode,
     pub theme_mode: u32,
     pub pure_bw: bool,
     pub accent_color: [u8; 3],
@@ -120,6 +122,8 @@ impl IslandWindow {
             app_backdrop_solid: true,
             is_window_overlapping: false,
             style_mode: 2.0,
+            panel_layout: crate::appearance::PanelLayout::Unified,
+            sub_glass: crate::appearance::SubGlassMode::Flat,
             theme_mode: 0,
             pure_bw: true,
             accent_color: [0, 0, 0],
@@ -659,6 +663,18 @@ impl IslandWindow {
 
         self.renderer
             .update_overlay(self.width, self.height, &self.overlay);
+        let ptr = (
+            if self.hover_effects && self.is_hovered {
+                self.cursor_pos[0]
+            } else {
+                -10.0
+            },
+            if self.hover_effects && self.is_hovered {
+                self.cursor_pos[1]
+            } else {
+                -10.0
+            },
+        );
         let card = GlassSurface::new()
             .material(Material::LiquidGlass)
             .shape(Shape::RoundedRectangle { radius: 22.0 })
@@ -667,18 +683,49 @@ impl IslandWindow {
             .style_mode(eff_style)
             .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
             .element_type(27.0)
-            .pointer_pos(
-                if self.hover_effects && self.is_hovered {
-                    self.cursor_pos[0]
-                } else {
-                    -10.0
-                },
-                if self.hover_effects && self.is_hovered {
-                    self.cursor_pos[1]
-                } else {
-                    -10.0
-                },
-            );
-        let _ = self.renderer.render(&[card]);
+            .pointer_pos(ptr.0, ptr.1);
+        let is_frag = self.panel_layout == crate::appearance::PanelLayout::Fragmented;
+        let is_sub = self.sub_glass == crate::appearance::SubGlassMode::Glass;
+        let mut surfaces = Vec::with_capacity(6);
+        if !is_frag || self.page == IslandPage::Compact {
+            surfaces.push(card);
+        }
+        if (is_frag || is_sub) && self.page != IslandPage::Compact {
+            let gp = crate::appearance::GlassParams {
+                surf_w: sw,
+                surf_h: sh,
+                blur_radius: self.blur_radius,
+                style_mode: eff_style,
+                is_light: if is_light { 1.0 } else { 0.0 },
+                alpha: 1.0,
+                pointer: ptr,
+            };
+            if self.page == IslandPage::SystemOverview {
+                let item_w = (cur_w - 48.0) / 4.0;
+                for i in 0..4 {
+                    let tx = cx - cur_w * 0.5 + 24.0 + i as f32 * item_w + 5.0;
+                    surfaces.push(crate::appearance::tile_surface(
+                        tx,
+                        46.0,
+                        item_w - 10.0,
+                        72.0,
+                        14.0,
+                        gp,
+                        is_frag,
+                    ));
+                }
+            } else if is_frag {
+                surfaces.push(crate::appearance::tile_surface(
+                    cx - cur_w * 0.5 + 8.0,
+                    8.0,
+                    cur_w - 16.0,
+                    cur_h - 16.0,
+                    18.0,
+                    gp,
+                    true,
+                ));
+            }
+        }
+        let _ = self.renderer.render(&surfaces);
     }
 }

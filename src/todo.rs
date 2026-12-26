@@ -39,6 +39,8 @@ pub struct TodoWindow {
     pub app_backdrop_solid: bool,
     pub is_window_overlapping: bool,
     pub style_mode: f32,
+    pub panel_layout: crate::appearance::PanelLayout,
+    pub sub_glass: crate::appearance::SubGlassMode,
     pub theme_mode: u32,
     pub pure_bw: bool,
     pub accent_color: [u8; 3],
@@ -101,6 +103,8 @@ impl TodoWindow {
             app_backdrop_solid: true,
             is_window_overlapping: false,
             style_mode: 2.0,
+            panel_layout: crate::appearance::PanelLayout::Unified,
+            sub_glass: crate::appearance::SubGlassMode::Flat,
             theme_mode: 0,
             pure_bw: true,
             accent_color: [0, 0, 0],
@@ -385,6 +389,46 @@ impl TodoWindow {
             .tint(0.0, 0.0, 1.0, if is_light { 1.0 } else { 0.0 })
             .element_type(27.0)
             .pointer_pos(px, py);
-        let _ = self.renderer.render(&[card]);
+        let is_frag = self.panel_layout == crate::appearance::PanelLayout::Fragmented;
+        let is_sub = self.sub_glass == crate::appearance::SubGlassMode::Glass;
+        let mut surfaces = Vec::with_capacity(8);
+        if !is_frag {
+            surfaces.push(card);
+        }
+        if is_frag || is_sub {
+            let gp = crate::appearance::GlassParams {
+                surf_w: sw,
+                surf_h: sh,
+                blur_radius: self.blur_radius,
+                style_mode: eff_style,
+                is_light: if is_light { 1.0 } else { 0.0 },
+                alpha: t,
+                pointer: (px, py),
+            };
+            if is_frag {
+                surfaces.push(crate::appearance::tile_surface(
+                    12.0,
+                    10.0,
+                    sw - 24.0,
+                    36.0,
+                    14.0,
+                    gp,
+                    true,
+                ));
+            }
+            for i in 0..self.tasks.len().min(6) {
+                let ry = 74.0 + i as f32 * 38.0;
+                surfaces.push(crate::appearance::tile_surface(
+                    16.0,
+                    ry - 16.0,
+                    sw - 32.0,
+                    32.0,
+                    10.0,
+                    gp,
+                    is_frag,
+                ));
+            }
+        }
+        let _ = self.renderer.render(&surfaces);
     }
 }
