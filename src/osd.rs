@@ -21,7 +21,6 @@ const PILL_H: f32 = 42.0;
 pub enum OsdKind {
     Volume,
     Mute,
-    #[allow(dead_code)]
     Brightness,
 }
 

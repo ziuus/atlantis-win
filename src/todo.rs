@@ -57,11 +57,12 @@ impl TodoWindow {
         elwt: &EventLoopWindowTarget<T>,
         gpu: &SharedGpu,
         screen_w: u32,
+        screen_h: u32,
         wallpaper_buf: Option<&[u8]>,
         is_light: bool,
     ) -> Self {
-        let pos_x = (screen_w as i32 - TODO_W as i32 - 24).max(0);
-        let pos_y = 8;
+        let pos_x = (screen_w as i32 - TODO_W as i32 - 12).max(0);
+        let pos_y = (screen_h as i32 - TODO_H as i32) / 2;
         let window = Arc::new(
             WindowBuilder::new()
                 .with_title("Atlantis Tasks")
