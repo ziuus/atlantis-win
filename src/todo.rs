@@ -49,6 +49,8 @@ pub struct TodoWindow {
     pub cursor_pos: [f32; 2],
     pub size_spring: Spring,
     pub tasks: Vec<TodoItem>,
+    last_check: std::time::Instant,
+    last_mtime: Option<std::time::SystemTime>,
     pub needs_redraw: bool,
 }
 
@@ -123,6 +125,10 @@ impl TodoWindow {
                 },
             ),
             tasks,
+            last_check: std::time::Instant::now(),
+            last_mtime: std::fs::metadata(win_os::data_dir().join("todos.json"))
+                .and_then(|m| m.modified())
+                .ok(),
             needs_redraw: true,
         }
     }
@@ -146,13 +152,29 @@ impl TodoWindow {
             })
     }
 
-    fn save_tasks(&self) {
+    pub fn reload_if_changed(&mut self) {
+        if self.last_check.elapsed() < std::time::Duration::from_secs(2) {
+            return;
+        }
+        self.last_check = std::time::Instant::now();
+        let p = win_os::data_dir().join("todos.json");
+        let mt = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+        if mt != self.last_mtime {
+            self.last_mtime = mt;
+            self.tasks = Self::load_tasks();
+            self.needs_redraw = true;
+        }
+    }
+
+    fn save_tasks(&mut self) {
         let p = win_os::data_dir().join("todos.json");
         if let Some(dir) = p.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
         if let Ok(s) = serde_json::to_string_pretty(&self.tasks) {
-            let _ = std::fs::write(p, s);
+            if std::fs::write(&p, s).is_ok() {
+                self.last_mtime = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+            }
         }
     }
 

@@ -931,6 +931,7 @@ fn main() {
             last_frame = now;
 
             stats.poll(island.power_save);
+            todo.reload_if_changed();
 
             if last_overlap_check.elapsed() >= Duration::from_secs(2) {
                 last_overlap_check = now;
