@@ -73,20 +73,14 @@ fn handle_cli_if_present() -> Option<i32> {
         "-h" | "--help" | "help" => {
             println!(
                 "atlantis-win {} — Liquid Glass Windows Desktop Shell\n\n\
-                 USAGE:\n  \
-                   atlantis-win                       Start the desktop shell\n  \
-                   atlantis-win --version             Print version\n  \
-                   atlantis-win status                Show config path and theme settings\n  \
-                   atlantis-win eco <on|off|toggle>   Toggle power_save in config.json\n  \
-                   atlantis-win style <liquid|frost|solid> Set glass/solid mode (Reduce Transparency)\n  \
-                   atlantis-win layout <unified|fragmented|toggle> Set panel layout mode\n  \
-                   atlantis-win sub-glass <flat|glass|toggle> Set nested control material\n  \
-                   atlantis-win edges <middle|bottom|toggle> Move Tasks to middle or bottom corner\n  \
-                   atlantis-win theme <auto|dark|light> Set theme mode\n  \
-                   atlantis-win dock-icons <color|glass|toggle> Set Dock icon style\n  \
-                   atlantis-win hover <on|off|toggle> Toggle water edge hover optics\n  \
-                   atlantis-win launcher-details <on|off|toggle> Toggle Launcher side detail card\n  \
-                   atlantis-win launcher-descriptions <on|off|toggle> Toggle Launcher row descriptions",
+                 Most users never need the CLI:\n  \
+                   Press F10 or Ctrl+, (or click Settings in Control Center)\n  \
+                   to adjust everything visually. Press F2 for Launcher, F9 for Session.\n\n\
+                 Optional CLI overrides:\n  \
+                   status | --version | theme <auto|dark|light>\n  \
+                   style <liquid|frost|solid> | layout <unified|fragmented>\n  \
+                   sub-glass <flat|glass> | dock-icons <color|glass>\n  \
+                   edges <middle|bottom> | eco <on|off> | hover <on|off>",
                 env!("CARGO_PKG_VERSION")
             );
             Some(0)
