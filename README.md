@@ -6,13 +6,15 @@
 
 Physical optical **Liquid Glass** desktop shell for **Windows 10 / 11**, powered by [`liquid-glass`](https://github.com/ziuus/liquid-glass) (`glass-core` + `glass-platform`) and `winit` (DX12 / Vulkan via WGPU).
 
-## Features (6-Widget Shell)
+## Features (8-Widget Shell)
 - **Top-Center Dynamic Island**: Notifications, Control Center (`Eco` Power Save, `App BG: Solid`, `Theme`, Volume), System Overview.
 - **Top-Left Control Hub**: 4 pinned modular boxes + smooth **`More (4)`** expansion + **`Customize`** reorder/visibility (`Audio`, `Display`, `Connectivity`, `System Tools`).
 - **Top-Right Tasks**: Compact pill + interactive task checklist (`%LOCALAPPDATA%\atlantis\todos.json`).
 - **Bottom Dock**: Glass dock with crisp `Lanczos3`-mipmapped **`Color`** (default) and pure monochrome Clear **`Glass`** squircle icons (right-click dock to toggle live, or `atlantis-win dock-icons <color|glass|toggle>`).
 - **2-Card Spatial Launcher**: Start Menu `.lnk` search, live inspector, math evaluator, and `>` system actions (`F2` or Dock button).
-- **Adaptive Wallpaper Accent & Theme CLI**: Automatic 24-bin wallpaper accent extraction, plus `atlantis-win style <liquid|frost|solid>`, `atlantis-win theme <auto|dark|light>`, and `atlantis-win eco <on|off|toggle>`.
+- **Floating OSD HUD**: Volume / Mute Liquid Glass pill with smooth spring fade (`AudioVolumeUp` / `AudioVolumeDown` / `AudioVolumeMute`).
+- **Session Menu**: Centered 5-action Lock / Sleep / Sign Out / Reboot / Power Off panel with two-step confirmation (`F9` or `Ctrl+Alt+P`).
+- **Appearance Modes & Theme CLI**: Configurable `panel_layout` (`unified` | `fragmented`), `sub_glass` (`flat` | `glass`), `style <liquid|frost|solid>`, `theme <auto|dark|light>`, and `eco <on|off|toggle>`.
 
 ## Ecosystem
 

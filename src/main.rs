@@ -16,6 +16,8 @@ mod dock;
 mod glass_icons;
 mod island;
 mod launcher;
+mod osd;
+mod power_menu;
 mod ripple;
 mod telemetry;
 mod theme;
@@ -26,6 +28,8 @@ use clock::ClockWindow;
 use dock::DockWindow;
 use island::{IslandAction, IslandWindow};
 use launcher::LauncherWindow;
+use osd::OsdWindow;
+use power_menu::PowerMenuWindow;
 use ripple::RippleWindow;
 use telemetry::SysStats;
 use todo::TodoWindow;
@@ -405,6 +409,22 @@ fn main() {
         wp_buf.as_deref(),
         is_light,
     );
+    let mut osd = OsdWindow::new(
+        &event_loop,
+        &gpu,
+        screen_w,
+        screen_h,
+        wp_buf.as_deref(),
+        is_light,
+    );
+    let mut power_menu = PowerMenuWindow::new(
+        &event_loop,
+        &gpu,
+        screen_w,
+        screen_h,
+        wp_buf.as_deref(),
+        is_light,
+    );
     let mut ripple = RippleWindow::new(&event_loop, &gpu, screen_w, screen_h);
     if let Some(wp) = wp_buf.as_deref() {
         let auto_accent = theme::extract_wallpaper_accent(wp, screen_w, screen_h);
@@ -425,6 +445,8 @@ fn main() {
                 todo.theme_mode = t;
                 dock.theme_mode = t;
                 launcher.theme_mode = t;
+                osd.theme_mode = t;
+                power_menu.theme_mode = t;
             }
             if let Some(sm) = val.get("style_mode").and_then(|v| v.as_f64()) {
                 let s = sm as f32;
@@ -433,16 +455,20 @@ fn main() {
                 todo.style_mode = s;
                 dock.style_mode = s;
                 launcher.style_mode = s;
+                osd.style_mode = s;
+                power_menu.style_mode = s;
             }
             if let Some(pl_s) = val.get("panel_layout").and_then(|v| v.as_str()) {
                 let pl = appearance::PanelLayout::from_str(pl_s);
                 island.panel_layout = pl;
                 todo.panel_layout = pl;
+                power_menu.panel_layout = pl;
             }
             if let Some(sg_s) = val.get("sub_glass").and_then(|v| v.as_str()) {
                 let sg = appearance::SubGlassMode::from_str(sg_s);
                 island.sub_glass = sg;
                 todo.sub_glass = sg;
+                power_menu.sub_glass = sg;
             }
             if let Some(ct) = val.get("color_theme").and_then(|v| v.as_str()) {
                 let (bw, ac) = match ct.to_lowercase().as_str() {
@@ -528,6 +554,28 @@ fn main() {
                         launcher.toggle();
                         return;
                     }
+                    if ke.logical_key == Key::Named(NamedKey::F9)
+                        || (global_mods.control_key()
+                            && global_mods.alt_key()
+                            && matches!(ke.logical_key, Key::Character(ref c) if c.eq_ignore_ascii_case("p")))
+                    {
+                        power_menu.toggle();
+                        return;
+                    }
+                    if ke.logical_key == Key::Named(NamedKey::AudioVolumeUp) {
+                        win_os::adjust_volume(5);
+                        osd.show(osd::OsdKind::Volume, (osd.value + 5).min(100));
+                        return;
+                    }
+                    if ke.logical_key == Key::Named(NamedKey::AudioVolumeDown) {
+                        win_os::adjust_volume(-5);
+                        osd.show(osd::OsdKind::Volume, osd.value.saturating_sub(5));
+                        return;
+                    }
+                    if ke.logical_key == Key::Named(NamedKey::AudioVolumeMute) {
+                        osd.show(osd::OsdKind::Mute, 0);
+                        return;
+                    }
                     if global_mods.control_key()
                         && (global_mods.shift_key() || global_mods.alt_key())
                         && matches!(ke.logical_key, Key::Character(ref c) if c.eq_ignore_ascii_case("w"))
@@ -539,6 +587,8 @@ fn main() {
             }
             if window_id == launcher.window.id() {
                 launcher.handle_event(&event);
+            } else if window_id == power_menu.window.id() {
+                power_menu.handle_event(&event);
             } else if window_id == island.window.id() {
                 match island.handle_event(&event, &mut stats) {
                     IslandAction::ToggleEco(ps) => {
@@ -665,6 +715,8 @@ fn main() {
             let a_c = clock.update_physics(dt);
             let a_t = todo.update_physics(dt);
             let a_l = launcher.update_physics(dt);
+            let a_o = osd.update_physics(dt);
+            let a_p = power_menu.update_physics(dt);
             let a_r = ripple.update_physics();
 
             if a_i || island.needs_redraw {
@@ -686,6 +738,14 @@ fn main() {
             if a_l || launcher.needs_redraw {
                 launcher.draw();
                 launcher.needs_redraw = false;
+            }
+            if a_o || osd.needs_redraw {
+                osd.draw();
+                osd.needs_redraw = false;
+            }
+            if a_p || power_menu.needs_redraw {
+                power_menu.draw();
+                power_menu.needs_redraw = false;
             }
             if a_r || ripple.needs_redraw {
                 ripple.draw();
