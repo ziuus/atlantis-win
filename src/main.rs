@@ -306,7 +306,9 @@ fn handle_cli_if_present() -> Option<i32> {
                     }
                     println!("dock.icon_style: {next}");
                 } else {
-                    eprintln!("Could not save dock icon style: dock configuration is not a JSON object.");
+                    eprintln!(
+                        "Could not save dock icon style: dock configuration is not a JSON object."
+                    );
                     return Some(1);
                 }
             }
