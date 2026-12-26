@@ -7,8 +7,8 @@ repository = "https://github.com/ziuus/atlantis-win"
 license = "MIT"
 
 [dependencies]
-glass-core = { git = "https://github.com/ziuus/liquid-glass.git", rev = "d46e013a7ba03b8a093a47abfab5d2a25741f219" }
-glass-platform = { git = "https://github.com/ziuus/liquid-glass.git", rev = "d46e013a7ba03b8a093a47abfab5d2a25741f219" }
+glass-core = { git = "https://github.com/ziuus/liquid-glass.git", rev = "8ad12fd9c5ab1552bcc8924ace9be4a638be4cb6" }
+glass-platform = { git = "https://github.com/ziuus/liquid-glass.git", rev = "8ad12fd9c5ab1552bcc8924ace9be4a638be4cb6" }
 winit = "0.29"
 pollster = "0.3"
 chrono = "0.4"
