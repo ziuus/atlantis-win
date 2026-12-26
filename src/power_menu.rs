@@ -381,7 +381,8 @@ impl PowerMenuWindow {
             };
             for i in 0..BTN_COUNT {
                 let (x, y, w, h) = self.slot_geom(i);
-                surfaces.push(tile_surface(x, y, w, h, 16.0, gp, is_frag));
+                let hi = self.selected == i || self.hovered == Some(i);
+                surfaces.push(tile_surface(x, y, w, h, 16.0, gp, is_frag, hi));
             }
         }
         let _ = self.renderer.render(&surfaces);

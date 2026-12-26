@@ -712,6 +712,7 @@ impl IslandWindow {
                         14.0,
                         gp,
                         is_frag,
+                        false,
                     ));
                 }
             } else if is_frag {
@@ -723,6 +724,7 @@ impl IslandWindow {
                     18.0,
                     gp,
                     true,
+                    false,
                 ));
             }
         }

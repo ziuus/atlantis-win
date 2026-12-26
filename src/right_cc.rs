@@ -640,35 +640,33 @@ impl RightCcWindow {
                 alpha: t,
                 pointer: ptr,
             };
-            surfaces.push(tile_surface(x0, 43.0, half, 60.0, 20.0, gp, is_frag));
-            surfaces.push(tile_surface(
-                x0 + half + 12.0,
-                43.0,
-                half,
-                60.0,
-                20.0,
-                gp,
-                is_frag,
-            ));
+            let cx_px = if self.is_hovered {
+                self.cursor_pos[0] * sw
+            } else {
+                -999.0
+            };
+            let cy_px = if self.is_hovered {
+                self.cursor_pos[1] * sh
+            } else {
+                -999.0
+            };
+            let push_t = |v: &mut Vec<GlassSurface>, x: f32, y: f32, w: f32, h: f32, r: f32| {
+                let hi = cx_px >= x && cx_px <= x + w && cy_px >= y && cy_px <= y + h;
+                v.push(tile_surface(x, y, w, h, r, gp, is_frag, hi));
+            };
+            push_t(&mut surfaces, x0, 43.0, half, 60.0, 20.0);
+            push_t(&mut surfaces, x0 + half + 12.0, 43.0, half, 60.0, 20.0);
             for i in 0..4 {
                 let tx = x0 + i as f32 * (slot_w + 10.0);
-                surfaces.push(tile_surface(tx, 119.0, slot_w, 48.0, 16.0, gp, is_frag));
+                push_t(&mut surfaces, tx, 119.0, slot_w, 48.0, 16.0);
             }
-            surfaces.push(tile_surface(x0, 182.0, full_w, 46.0, 18.0, gp, is_frag));
-            surfaces.push(tile_surface(x0, 238.0, full_w, 46.0, 18.0, gp, is_frag));
-            surfaces.push(tile_surface(x0, 295.0, app_w, 38.0, 15.0, gp, is_frag));
-            surfaces.push(tile_surface(
-                x0 + full_w - 44.0,
-                295.0,
-                44.0,
-                38.0,
-                19.0,
-                gp,
-                is_frag,
-            ));
+            push_t(&mut surfaces, x0, 182.0, full_w, 46.0, 18.0);
+            push_t(&mut surfaces, x0, 238.0, full_w, 46.0, 18.0);
+            push_t(&mut surfaces, x0, 295.0, app_w, 38.0, 15.0);
+            push_t(&mut surfaces, x0 + full_w - 44.0, 295.0, 44.0, 38.0, 19.0);
             for i in 0..3 {
                 let tx = x0 + i as f32 * (seg_w + 8.0);
-                surfaces.push(tile_surface(tx, 348.0, seg_w, 36.0, 14.0, gp, is_frag));
+                push_t(&mut surfaces, tx, 348.0, seg_w, 36.0, 14.0);
             }
         }
         let _ = self.renderer.render(&surfaces);

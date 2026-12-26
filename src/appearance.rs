@@ -74,6 +74,7 @@ pub struct GlassParams {
     pub pointer: (f32, f32),
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn tile_surface(
     x: f32,
     y: f32,
@@ -82,12 +83,26 @@ pub fn tile_surface(
     radius: f32,
     p: GlassParams,
     fragmented: bool,
+    highlighted: bool,
 ) -> GlassSurface {
     let r = radius.min(w * 0.5).min(h * 0.5).max(1.0);
+    let boost = if highlighted { 0.28 } else { 0.0 };
     let (bevel, refr, disp, spec, rim) = if fragmented {
-        (9.0, 11.0, 0.09, 1.18, 1.08)
+        (
+            9.0,
+            11.0 + boost * 8.0,
+            0.09 + boost * 0.05,
+            1.18 + boost,
+            1.08 + boost,
+        )
     } else {
-        (6.0, 7.5, 0.06, 1.30, 1.18)
+        (
+            6.0,
+            7.5 + boost * 6.0,
+            0.06 + boost * 0.04,
+            1.30 + boost,
+            1.18 + boost,
+        )
     };
     GlassSurface::new()
         .material(Material::LiquidGlass)
@@ -101,7 +116,7 @@ pub fn tile_surface(
         .tint(0.0, 0.0, p.alpha, p.is_light)
         .roughness(-1.0)
         .specular(spec)
-        .fresnel(0.64)
+        .fresnel(0.64 + boost * 0.3)
         .rim_boost(rim)
         .style_mode(p.style_mode)
         .element_type(27.0)

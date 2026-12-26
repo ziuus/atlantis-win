@@ -415,6 +415,7 @@ impl TodoWindow {
                     14.0,
                     gp,
                     true,
+                    false,
                 ));
             }
             for i in 0..self.tasks.len().min(6) {
@@ -427,6 +428,7 @@ impl TodoWindow {
                     10.0,
                     gp,
                     is_frag,
+                    false,
                 ));
             }
         }

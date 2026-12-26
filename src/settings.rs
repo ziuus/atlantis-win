@@ -588,14 +588,34 @@ impl SettingsWindow {
                 pointer: ptr,
             };
             if is_frag {
-                surfaces.push(tile_surface(16.0, 12.0, 466.0, 52.0, 16.0, gp, true));
-                surfaces.push(tile_surface(14.0, 74.0, 512.0, 290.0, 20.0, gp, true));
+                surfaces.push(tile_surface(16.0, 12.0, 466.0, 52.0, 16.0, gp, true, false));
+                surfaces.push(tile_surface(
+                    14.0, 74.0, 512.0, 290.0, 20.0, gp, true, false,
+                ));
             } else {
                 for ry in [100.0f32, 146.0, 192.0, 238.0, 340.0] {
-                    surfaces.push(tile_surface(166.0, ry - 16.0, 346.0, 32.0, 10.0, gp, false));
+                    surfaces.push(tile_surface(
+                        166.0,
+                        ry - 16.0,
+                        346.0,
+                        32.0,
+                        10.0,
+                        gp,
+                        false,
+                        false,
+                    ));
                 }
             }
-            surfaces.push(tile_surface(28.0, 374.0, 484.0, 36.0, 11.0, gp, is_frag));
+            surfaces.push(tile_surface(
+                28.0,
+                374.0,
+                484.0,
+                36.0,
+                11.0,
+                gp,
+                is_frag,
+                self.hovered == Some(Hit::Session),
+            ));
         }
         let _ = self.renderer.render(&surfaces);
     }
