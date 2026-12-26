@@ -19,6 +19,7 @@ mod launcher;
 mod osd;
 mod power_menu;
 mod ripple;
+mod settings;
 mod telemetry;
 mod theme;
 mod todo;
@@ -31,6 +32,7 @@ use launcher::LauncherWindow;
 use osd::OsdWindow;
 use power_menu::PowerMenuWindow;
 use ripple::RippleWindow;
+use settings::{SettingsAction, SettingsWindow};
 use telemetry::SysStats;
 use todo::TodoWindow;
 
@@ -425,6 +427,14 @@ fn main() {
         wp_buf.as_deref(),
         is_light,
     );
+    let mut settings = SettingsWindow::new(
+        &event_loop,
+        &gpu,
+        screen_w,
+        screen_h,
+        wp_buf.as_deref(),
+        is_light,
+    );
     let mut ripple = RippleWindow::new(&event_loop, &gpu, screen_w, screen_h);
     if let Some(wp) = wp_buf.as_deref() {
         let auto_accent = theme::extract_wallpaper_accent(wp, screen_w, screen_h);
@@ -447,6 +457,7 @@ fn main() {
                 launcher.theme_mode = t;
                 osd.theme_mode = t;
                 power_menu.theme_mode = t;
+                settings.theme_mode = t;
             }
             if let Some(sm) = val.get("style_mode").and_then(|v| v.as_f64()) {
                 let s = sm as f32;
@@ -457,18 +468,21 @@ fn main() {
                 launcher.style_mode = s;
                 osd.style_mode = s;
                 power_menu.style_mode = s;
+                settings.style_mode = s;
             }
             if let Some(pl_s) = val.get("panel_layout").and_then(|v| v.as_str()) {
                 let pl = appearance::PanelLayout::from_str(pl_s);
                 island.panel_layout = pl;
                 todo.panel_layout = pl;
                 power_menu.panel_layout = pl;
+                settings.panel_layout = pl;
             }
             if let Some(sg_s) = val.get("sub_glass").and_then(|v| v.as_str()) {
                 let sg = appearance::SubGlassMode::from_str(sg_s);
                 island.sub_glass = sg;
                 todo.sub_glass = sg;
                 power_menu.sub_glass = sg;
+                settings.sub_glass = sg;
             }
             if let Some(ct) = val.get("color_theme").and_then(|v| v.as_str()) {
                 let (bw, ac) = match ct.to_lowercase().as_str() {
@@ -562,6 +576,22 @@ fn main() {
                         power_menu.toggle();
                         return;
                     }
+                    if ke.logical_key == Key::Named(NamedKey::F10)
+                        || (global_mods.control_key()
+                            && matches!(ke.logical_key, Key::Character(ref c) if c.as_str() == ","))
+                    {
+                        settings.theme_mode = island.theme_mode;
+                        settings.style_mode = island.style_mode;
+                        settings.panel_layout = island.panel_layout;
+                        settings.sub_glass = island.sub_glass;
+                        settings.dock_icon_style = dock.icon_style;
+                        settings.power_save = island.power_save;
+                        settings.hover_effects = island.hover_effects;
+                        settings.app_backdrop_solid = island.app_backdrop_solid;
+                        settings.accent_color = island.accent_color;
+                        settings.toggle();
+                        return;
+                    }
                     if ke.logical_key == Key::Named(NamedKey::AudioVolumeUp) {
                         win_os::adjust_volume(5);
                         osd.show(osd::OsdKind::Volume, (osd.value + 5).min(100));
@@ -589,6 +619,108 @@ fn main() {
                 launcher.handle_event(&event);
             } else if window_id == power_menu.window.id() {
                 power_menu.handle_event(&event);
+            } else if window_id == settings.window.id() {
+                settings.handle_event(&event);
+                let act = settings.take_action();
+                if act != SettingsAction::None {
+                    let mut root = std::fs::read_to_string(&cfg_path)
+                        .ok()
+                        .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                        .unwrap_or_else(|| serde_json::json!({}));
+                    match act {
+                        SettingsAction::SetTheme(t) => {
+                            island.theme_mode = t;
+                            clock.theme_mode = t;
+                            todo.theme_mode = t;
+                            dock.theme_mode = t;
+                            launcher.theme_mode = t;
+                            osd.theme_mode = t;
+                            power_menu.theme_mode = t;
+                            settings.theme_mode = t;
+                            root["theme_mode"] = serde_json::json!(t);
+                        }
+                        SettingsAction::SetStyle(sm) => {
+                            let s = sm as f32;
+                            island.style_mode = s;
+                            clock.style_mode = s;
+                            todo.style_mode = s;
+                            dock.style_mode = s;
+                            launcher.style_mode = s;
+                            osd.style_mode = s;
+                            power_menu.style_mode = s;
+                            settings.style_mode = s;
+                            root["style_mode"] = serde_json::json!(s);
+                        }
+                        SettingsAction::SetPanelLayout(pl) => {
+                            island.panel_layout = pl;
+                            todo.panel_layout = pl;
+                            power_menu.panel_layout = pl;
+                            settings.panel_layout = pl;
+                            root["panel_layout"] = serde_json::json!(pl.as_str());
+                        }
+                        SettingsAction::SetSubGlass(sg) => {
+                            island.sub_glass = sg;
+                            todo.sub_glass = sg;
+                            power_menu.sub_glass = sg;
+                            settings.sub_glass = sg;
+                            root["sub_glass"] = serde_json::json!(sg.as_str());
+                        }
+                        SettingsAction::SetDockIcons(st) => {
+                            dock.icon_style = st;
+                            settings.dock_icon_style = st;
+                            let entry = root
+                                .as_object_mut()
+                                .map(|o| o.entry("dock").or_insert_with(|| serde_json::json!({})));
+                            if let Some(d) = entry.and_then(|v| v.as_object_mut()) {
+                                d.insert("icon_style".into(), serde_json::json!(st.as_str()));
+                            }
+                        }
+                        SettingsAction::ToggleEco => {
+                            let ps = !island.power_save;
+                            island.power_save = ps;
+                            clock.power_save = ps;
+                            todo.power_save = ps;
+                            dock.power_save = ps;
+                            launcher.power_save = ps;
+                            osd.power_save = ps;
+                            power_menu.power_save = ps;
+                            settings.power_save = ps;
+                            root["power_save"] = serde_json::json!(ps);
+                        }
+                        SettingsAction::ToggleHover => {
+                            let he = !island.hover_effects;
+                            island.hover_effects = he;
+                            clock.hover_effects = he;
+                            todo.hover_effects = he;
+                            dock.hover_effects = he;
+                            launcher.hover_effects = he;
+                            power_menu.hover_effects = he;
+                            settings.hover_effects = he;
+                            root["hover_effects"] = serde_json::json!(he);
+                        }
+                        SettingsAction::ToggleAppBg => {
+                            let ab = !island.app_backdrop_solid;
+                            island.app_backdrop_solid = ab;
+                            clock.app_backdrop_solid = ab;
+                            todo.app_backdrop_solid = ab;
+                            dock.app_backdrop_solid = ab;
+                            launcher.app_backdrop_solid = ab;
+                            settings.app_backdrop_solid = ab;
+                            root["app_backdrop_solid"] = serde_json::json!(ab);
+                        }
+                        SettingsAction::OpenSession => power_menu.toggle(),
+                        SettingsAction::None => {}
+                    }
+                    if let Ok(s) = serde_json::to_string_pretty(&root) {
+                        let _ = std::fs::write(&cfg_path, s);
+                    }
+                    island.needs_redraw = true;
+                    clock.needs_redraw = true;
+                    todo.needs_redraw = true;
+                    dock.needs_redraw = true;
+                    power_menu.needs_redraw = true;
+                    settings.needs_redraw = true;
+                }
             } else if window_id == island.window.id() {
                 match island.handle_event(&event, &mut stats) {
                     IslandAction::ToggleEco(ps) => {
@@ -717,6 +849,7 @@ fn main() {
             let a_l = launcher.update_physics(dt);
             let a_o = osd.update_physics(dt);
             let a_p = power_menu.update_physics(dt);
+            let a_s = settings.update_physics(dt);
             let a_r = ripple.update_physics();
 
             if a_i || island.needs_redraw {
@@ -746,6 +879,10 @@ fn main() {
             if a_p || power_menu.needs_redraw {
                 power_menu.draw();
                 power_menu.needs_redraw = false;
+            }
+            if a_s || settings.needs_redraw {
+                settings.draw();
+                settings.needs_redraw = false;
             }
             if a_r || ripple.needs_redraw {
                 ripple.draw();
