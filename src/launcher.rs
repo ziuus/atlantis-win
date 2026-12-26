@@ -513,7 +513,22 @@ impl LauncherWindow {
                 value: ans,
             });
         }
-        if let Some(cmd_q) = q.strip_prefix('>') {
+        if let Some(raw_todo) = self
+            .query
+            .trim()
+            .strip_prefix(">todo")
+            .or_else(|| self.query.trim().strip_prefix(">task"))
+        {
+            let text = raw_todo.trim();
+            if !text.is_empty() {
+                self.filtered.push(SearchResult::App(WinApp {
+                    name: format!("Add task: {text}"),
+                    target: format!("__todo_add__:{text}"),
+                    comment: "Save directly to todos.json".into(),
+                    is_action: true,
+                }));
+            }
+        } else if let Some(cmd_q) = q.strip_prefix('>') {
             let cq = cmd_q.trim();
             for act in Self::system_actions() {
                 if cq.is_empty() || act.name.to_lowercase().contains(cq) {
@@ -569,6 +584,27 @@ impl LauncherWindow {
                     "__sleep__" => win_os::suspend(),
                     "__reboot__" => win_os::reboot(),
                     "__poweroff__" => win_os::poweroff(),
+                    t if t.starts_with("__todo_add__:") => {
+                        let task = t.trim_start_matches("__todo_add__:").trim();
+                        if !task.is_empty() {
+                            let path = win_os::data_dir().join("todos.json");
+                            if let Some(p) = path.parent() {
+                                let _ = std::fs::create_dir_all(p);
+                            }
+                            let mut list: Vec<crate::todo::TodoItem> =
+                                std::fs::read_to_string(&path)
+                                    .ok()
+                                    .and_then(|s| serde_json::from_str(&s).ok())
+                                    .unwrap_or_default();
+                            list.push(crate::todo::TodoItem {
+                                text: task.to_string(),
+                                done: false,
+                            });
+                            if let Ok(json) = serde_json::to_string_pretty(&list) {
+                                let _ = std::fs::write(&path, json);
+                            }
+                        }
+                    }
                     t => win_os::launch_app(t),
                 }
                 self.close();
