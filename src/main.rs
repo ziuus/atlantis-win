@@ -12,6 +12,7 @@ use winit::keyboard::{Key, NamedKey};
 mod appearance;
 mod calculator;
 mod clock;
+mod config_store;
 mod dock;
 mod glass_icons;
 mod island;
@@ -60,6 +61,32 @@ fn parse_color(val: &serde_json::Value) -> Option<[u8; 3]> {
     None
 }
 
+fn load_cli_config(path: &std::path::Path) -> Option<serde_json::Value> {
+    match config_store::read(path) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            eprintln!(
+                "Could not read configuration at {}: {error}. Existing data was kept.",
+                path.display()
+            );
+            None
+        }
+    }
+}
+
+fn save_cli_config(path: &std::path::Path, value: &serde_json::Value) -> bool {
+    match config_store::write(path, value) {
+        Ok(()) => true,
+        Err(error) => {
+            eprintln!(
+                "Could not save configuration at {}: {error}. Existing data was kept.",
+                path.display()
+            );
+            false
+        }
+    }
+}
+
 fn handle_cli_if_present() -> Option<i32> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
@@ -87,7 +114,13 @@ fn handle_cli_if_present() -> Option<i32> {
         }
         "status" => {
             let cfg_path = win_os::data_dir().join("config.json");
-            let raw = std::fs::read_to_string(&cfg_path).unwrap_or_else(|_| "{}".into());
+            let Some(root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
+            let Ok(raw) = serde_json::to_string_pretty(&root) else {
+                eprintln!("Could not display configuration.");
+                return Some(1);
+            };
             println!(
                 "atlantis-win {}\nconfig: {}\n{}",
                 env!("CARGO_PKG_VERSION"),
@@ -99,13 +132,9 @@ fn handle_cli_if_present() -> Option<i32> {
         "eco" | "power-mode" | "power_save" => {
             let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             if let Some(obj) = root.as_object_mut() {
                 let cur = obj
                     .get("power_save")
@@ -117,8 +146,8 @@ fn handle_cli_if_present() -> Option<i32> {
                     _ => !cur,
                 };
                 obj.insert("power_save".into(), serde_json::json!(next));
-                if let Ok(s) = serde_json::to_string_pretty(&root) {
-                    let _ = std::fs::write(&cfg_path, s);
+                if !save_cli_config(&cfg_path, &root) {
+                    return Some(1);
                 }
                 println!("power_save: {}", if next { "ON" } else { "OFF" });
             }
@@ -135,16 +164,12 @@ fn handle_cli_if_present() -> Option<i32> {
                 _ => (2.0f64, "Liquid"),
             };
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             root["style_mode"] = serde_json::json!(mode_num);
-            if let Ok(s) = serde_json::to_string_pretty(&root) {
-                let _ = std::fs::write(&cfg_path, s);
+            if !save_cli_config(&cfg_path, &root) {
+                return Some(1);
             }
             println!("style_mode: {label} ({mode_num})");
             Some(0)
@@ -160,16 +185,12 @@ fn handle_cli_if_present() -> Option<i32> {
                 _ => (0u64, "Auto"),
             };
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             root["theme_mode"] = serde_json::json!(mode_num);
-            if let Ok(s) = serde_json::to_string_pretty(&root) {
-                let _ = std::fs::write(&cfg_path, s);
+            if !save_cli_config(&cfg_path, &root) {
+                return Some(1);
             }
             println!("theme_mode: {label} ({mode_num})");
             Some(0)
@@ -180,13 +201,9 @@ fn handle_cli_if_present() -> Option<i32> {
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_else(|| "toggle".to_string());
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             let cur = root
                 .get("panel_layout")
                 .and_then(|v| v.as_str())
@@ -198,8 +215,8 @@ fn handle_cli_if_present() -> Option<i32> {
                 _ => cur.next(),
             };
             root["panel_layout"] = serde_json::json!(next.as_str());
-            if let Ok(s) = serde_json::to_string_pretty(&root) {
-                let _ = std::fs::write(&cfg_path, s);
+            if !save_cli_config(&cfg_path, &root) {
+                return Some(1);
             }
             println!("panel_layout: {}", next.as_str());
             Some(0)
@@ -210,13 +227,9 @@ fn handle_cli_if_present() -> Option<i32> {
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_else(|| "toggle".to_string());
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             let cur = root
                 .get("sub_glass")
                 .and_then(|v| v.as_str())
@@ -228,8 +241,8 @@ fn handle_cli_if_present() -> Option<i32> {
                 _ => cur.next(),
             };
             root["sub_glass"] = serde_json::json!(next.as_str());
-            if let Ok(s) = serde_json::to_string_pretty(&root) {
-                let _ = std::fs::write(&cfg_path, s);
+            if !save_cli_config(&cfg_path, &root) {
+                return Some(1);
             }
             println!("sub_glass: {}", next.as_str());
             Some(0)
@@ -240,13 +253,9 @@ fn handle_cli_if_present() -> Option<i32> {
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_else(|| "toggle".to_string());
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             let cur = root
                 .get("edge_position")
                 .and_then(|v| v.as_str())
@@ -258,8 +267,8 @@ fn handle_cli_if_present() -> Option<i32> {
                 _ => cur.toggle(),
             };
             root["edge_position"] = serde_json::json!(next.as_str());
-            if let Ok(s) = serde_json::to_string_pretty(&root) {
-                let _ = std::fs::write(&cfg_path, s);
+            if !save_cli_config(&cfg_path, &root) {
+                return Some(1);
             }
             println!("edge_position: {}", next.as_str());
             Some(0)
@@ -270,13 +279,9 @@ fn handle_cli_if_present() -> Option<i32> {
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_else(|| "toggle".to_string());
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             if let Some(obj) = root.as_object_mut() {
                 let dock_entry = obj.entry("dock").or_insert_with(|| serde_json::json!({}));
                 if let Some(dock_obj) = dock_entry.as_object_mut() {
@@ -296,10 +301,15 @@ fn handle_cli_if_present() -> Option<i32> {
                         }
                     };
                     dock_obj.insert("icon_style".into(), serde_json::json!(next));
-                    if let Ok(s) = serde_json::to_string_pretty(&root) {
-                        let _ = std::fs::write(&cfg_path, s);
+                    if !save_cli_config(&cfg_path, &root) {
+                        return Some(1);
                     }
                     println!("dock.icon_style: {next}");
+                } else {
+                    eprintln!(
+                        "Could not save dock icon style: dock configuration is not a JSON object."
+                    );
+                    return Some(1);
                 }
             }
             Some(0)
@@ -307,13 +317,9 @@ fn handle_cli_if_present() -> Option<i32> {
         "hover" | "hover_effects" | "hover-effects" | "water" => {
             let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             if let Some(obj) = root.as_object_mut() {
                 let cur = obj
                     .get("hover_effects")
@@ -325,8 +331,8 @@ fn handle_cli_if_present() -> Option<i32> {
                     _ => !cur,
                 };
                 obj.insert("hover_effects".into(), serde_json::json!(next));
-                if let Ok(s) = serde_json::to_string_pretty(&root) {
-                    let _ = std::fs::write(&cfg_path, s);
+                if !save_cli_config(&cfg_path, &root) {
+                    return Some(1);
                 }
                 println!("hover_effects: {}", if next { "ON" } else { "OFF" });
             }
@@ -335,13 +341,9 @@ fn handle_cli_if_present() -> Option<i32> {
         "launcher-descriptions" | "launcher_descriptions" | "descriptions" | "desc" => {
             let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             if let Some(obj) = root.as_object_mut() {
                 let cur = obj
                     .get("launcher_descriptions")
@@ -353,8 +355,8 @@ fn handle_cli_if_present() -> Option<i32> {
                     _ => !cur,
                 };
                 obj.insert("launcher_descriptions".into(), serde_json::json!(next));
-                if let Ok(s) = serde_json::to_string_pretty(&root) {
-                    let _ = std::fs::write(&cfg_path, s);
+                if !save_cli_config(&cfg_path, &root) {
+                    return Some(1);
                 }
                 println!("launcher_descriptions: {}", if next { "ON" } else { "OFF" });
             }
@@ -363,13 +365,9 @@ fn handle_cli_if_present() -> Option<i32> {
         "launcher-details" | "launcher_details" | "details" => {
             let arg = args.get(1).map(|s| s.as_str()).unwrap_or("toggle");
             let cfg_path = win_os::data_dir().join("config.json");
-            if let Some(p) = cfg_path.parent() {
-                let _ = std::fs::create_dir_all(p);
-            }
-            let mut root = std::fs::read_to_string(&cfg_path)
-                .ok()
-                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let Some(mut root) = load_cli_config(&cfg_path) else {
+                return Some(1);
+            };
             if let Some(obj) = root.as_object_mut() {
                 let cur = obj
                     .get("launcher_details")
@@ -381,8 +379,8 @@ fn handle_cli_if_present() -> Option<i32> {
                     _ => !cur,
                 };
                 obj.insert("launcher_details".into(), serde_json::json!(next));
-                if let Ok(s) = serde_json::to_string_pretty(&root) {
-                    let _ = std::fs::write(&cfg_path, s);
+                if !save_cli_config(&cfg_path, &root) {
+                    return Some(1);
                 }
                 println!("launcher_details: {}", if next { "ON" } else { "OFF" });
             }
