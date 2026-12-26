@@ -63,6 +63,36 @@ impl SubGlassMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum EdgePosition {
+    #[default]
+    Middle,
+    Bottom,
+}
+
+impl EdgePosition {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Middle => "middle",
+            Self::Bottom => "bottom",
+        }
+    }
+
+    pub fn from_str(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "bottom" | "bot" | "corner" | "corners" => Self::Bottom,
+            _ => Self::Middle,
+        }
+    }
+
+    pub fn toggle(self) -> Self {
+        match self {
+            Self::Middle => Self::Bottom,
+            Self::Bottom => Self::Middle,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct GlassParams {
     pub surf_w: f32,

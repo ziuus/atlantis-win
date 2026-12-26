@@ -32,6 +32,8 @@ pub struct TodoWindow {
     pub overlay: Vec<u8>,
     pub width: u32,
     pub height: u32,
+    pub screen_w: u32,
+    pub screen_h: u32,
     pub is_compact: bool,
     pub is_hovered: bool,
     pub hover_effects: bool,
@@ -99,6 +101,8 @@ impl TodoWindow {
             overlay: vec![0; (TODO_W * TODO_H * 4) as usize],
             width: TODO_W,
             height: TODO_H,
+            screen_w,
+            screen_h,
             is_compact: true,
             is_hovered: false,
             hover_effects: true,
@@ -176,6 +180,20 @@ impl TodoWindow {
                 self.last_mtime = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
             }
         }
+    }
+
+    pub fn set_edge_position(&mut self, pos: crate::appearance::EdgePosition) {
+        let px = (self.screen_w as i32 - self.width as i32 - 12).max(0);
+        let py = match pos {
+            crate::appearance::EdgePosition::Middle => {
+                (self.screen_h as i32 - self.height as i32) / 2
+            }
+            crate::appearance::EdgePosition::Bottom => {
+                (self.screen_h as i32 - self.height as i32 - 12).max(0)
+            }
+        };
+        self.window.set_outer_position(LogicalPosition::new(px, py));
+        self.needs_redraw = true;
     }
 
     pub fn effective_is_light(&self) -> bool {

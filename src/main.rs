@@ -81,6 +81,7 @@ fn handle_cli_if_present() -> Option<i32> {
                    atlantis-win style <liquid|frost|solid> Set glass/solid mode (Reduce Transparency)\n  \
                    atlantis-win layout <unified|fragmented|toggle> Set panel layout mode\n  \
                    atlantis-win sub-glass <flat|glass|toggle> Set nested control material\n  \
+                   atlantis-win edges <middle|bottom|toggle> Move Tasks to middle or bottom corner\n  \
                    atlantis-win theme <auto|dark|light> Set theme mode\n  \
                    atlantis-win dock-icons <color|glass|toggle> Set Dock icon style\n  \
                    atlantis-win hover <on|off|toggle> Toggle water edge hover optics\n  \
@@ -237,6 +238,36 @@ fn handle_cli_if_present() -> Option<i32> {
                 let _ = std::fs::write(&cfg_path, s);
             }
             println!("sub_glass: {}", next.as_str());
+            Some(0)
+        }
+        "edges" | "edge-pos" | "edge_position" => {
+            let arg = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "toggle".to_string());
+            let cfg_path = win_os::data_dir().join("config.json");
+            if let Some(p) = cfg_path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let mut root = std::fs::read_to_string(&cfg_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                .unwrap_or_else(|| serde_json::json!({}));
+            let cur = root
+                .get("edge_position")
+                .and_then(|v| v.as_str())
+                .map(appearance::EdgePosition::from_str)
+                .unwrap_or_default();
+            let next = match arg.as_str() {
+                "middle" | "mid" | "center" => appearance::EdgePosition::Middle,
+                "bottom" | "bot" | "corner" | "corners" => appearance::EdgePosition::Bottom,
+                _ => cur.toggle(),
+            };
+            root["edge_position"] = serde_json::json!(next.as_str());
+            if let Ok(s) = serde_json::to_string_pretty(&root) {
+                let _ = std::fs::write(&cfg_path, s);
+            }
+            println!("edge_position: {}", next.as_str());
             Some(0)
         }
         "dock-icons" | "dock_icons" => {
@@ -498,6 +529,9 @@ fn main() {
                 power_menu.sub_glass = sg;
                 settings.sub_glass = sg;
                 right_cc.sub_glass = sg;
+            }
+            if let Some(ep_s) = val.get("edge_position").and_then(|v| v.as_str()) {
+                todo.set_edge_position(appearance::EdgePosition::from_str(ep_s));
             }
             if let Some(ct) = val.get("color_theme").and_then(|v| v.as_str()) {
                 let (bw, ac) = match ct.to_lowercase().as_str() {
