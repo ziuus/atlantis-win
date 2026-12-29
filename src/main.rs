@@ -17,6 +17,7 @@ mod glass_icons;
 mod island;
 mod launcher;
 mod osd;
+mod packs;
 mod power_menu;
 mod right_cc;
 mod ripple;
@@ -387,6 +388,85 @@ fn handle_cli_if_present() -> Option<i32> {
                 println!("launcher_details: {}", if next { "ON" } else { "OFF" });
             }
             Some(0)
+        }
+        "pack" | "packs" => {
+            let sub = args.get(1).map(|s| s.as_str()).unwrap_or("list");
+            match sub {
+                "list" | "ls" => {
+                    let found = packs::list_available_packs();
+                    if found.is_empty() {
+                        println!("No packs found");
+                    } else {
+                        for (p, dir) in found {
+                            println!(
+                                "{:<18} {:<18} [{}]  {}",
+                                p.id,
+                                p.name,
+                                dir.display(),
+                                p.tagline
+                            );
+                        }
+                    }
+                    Some(0)
+                }
+                "apply" => {
+                    let Some(target) = args.get(2) else {
+                        eprintln!("usage: atlantis-win pack apply <id-or-path>");
+                        return Some(2);
+                    };
+                    match packs::resolve_pack(target) {
+                        Ok((pack, _wp_opt)) => {
+                            let cfg_path = win_os::data_dir().join("config.json");
+                            if let Some(p) = cfg_path.parent() {
+                                let _ = std::fs::create_dir_all(p);
+                            }
+                            let mut root = std::fs::read_to_string(&cfg_path)
+                                .ok()
+                                .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+                                .unwrap_or_else(|| serde_json::json!({}));
+                            if let Some(obj) = root.as_object_mut() {
+                                for (k, v) in &pack.settings {
+                                    obj.insert(k.clone(), v.clone());
+                                }
+                                if let Ok(s) = serde_json::to_string_pretty(&root) {
+                                    let _ = std::fs::write(&cfg_path, s);
+                                }
+                            }
+                            println!("applied pack '{}' ({})", pack.name, pack.id);
+                            Some(0)
+                        }
+                        Err(e) => {
+                            eprintln!("pack apply failed: {e}");
+                            Some(1)
+                        }
+                    }
+                }
+                "export" => {
+                    let Some(id) = args.get(2) else {
+                        eprintln!("usage: atlantis-win pack export <id> [name] [tagline]");
+                        return Some(2);
+                    };
+                    let name = args.get(3).map(|s| s.as_str()).unwrap_or(id.as_str());
+                    let tagline = args
+                        .get(4)
+                        .map(|s| s.as_str())
+                        .unwrap_or("Custom Atlantis Living Desktop Pack");
+                    match packs::export_current_pack(id, name, tagline) {
+                        Ok(path) => {
+                            println!("exported pack manifest: {}", path.display());
+                            Some(0)
+                        }
+                        Err(e) => {
+                            eprintln!("pack export failed: {e}");
+                            Some(1)
+                        }
+                    }
+                }
+                _ => {
+                    eprintln!("usage: atlantis-win pack <list | apply <id-or-path> | export <id> [name] [tagline]>");
+                    Some(2)
+                }
+            }
         }
         _ => None,
     }
