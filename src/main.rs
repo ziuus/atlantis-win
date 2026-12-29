@@ -471,8 +471,10 @@ fn main() {
         is_light,
     );
     let mut ripple = RippleWindow::new(&event_loop, &gpu, screen_w, screen_h);
+    let mut startup_accent = theme::DEFAULT_ACCENT;
     if let Some(wp) = wp_buf.as_deref() {
         let auto_accent = theme::extract_wallpaper_accent(wp, screen_w, screen_h);
+        startup_accent = auto_accent;
         island.accent_color = auto_accent;
         clock.accent_color = auto_accent;
         todo.accent_color = auto_accent;
@@ -536,6 +538,7 @@ fn main() {
                     "emerald" | "green" => (false, [34, 197, 94]),
                     "crimson" | "red" => (false, [239, 68, 68]),
                     "amber" | "gold" => (false, [245, 158, 11]),
+                    "wallpaper" | "auto" | "dynamic" => (false, startup_accent),
                     _ => (true, [0, 0, 0]),
                 };
                 island.pure_bw = bw;

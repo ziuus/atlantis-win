@@ -1036,28 +1036,14 @@ impl LauncherWindow {
         let l = self.layout();
         let p = self.search_pills(&l);
         let a = (255.0 * t) as u8;
-        let col_ink = if is_light {
-            if self.pure_bw {
-                [0, 0, 0, a]
-            } else {
-                [10, 14, 24, a]
-            }
-        } else if self.pure_bw {
-            [255, 255, 255, a]
-        } else {
-            [245, 247, 252, a]
-        };
-        let col_dim = if is_light {
-            if self.pure_bw {
-                [0, 0, 0, (215.0 * t) as u8]
-            } else {
-                [36, 48, 66, (215.0 * t) as u8]
-            }
-        } else if self.pure_bw {
-            [255, 255, 255, (225.0 * t) as u8]
-        } else {
-            [225, 234, 248, (225.0 * t) as u8]
-        };
+        let base_ink = crate::theme::sloped_ink(is_light, self.pure_bw, self.accent_color);
+        let col_ink = [base_ink[0], base_ink[1], base_ink[2], a];
+        let col_dim = [
+            base_ink[0],
+            base_ink[1],
+            base_ink[2],
+            ((if is_light { 215.0 } else { 225.0 }) * t) as u8,
+        ];
         let ac = self.accent_color;
         let ac_luma =
             (0.2126 * ac[0] as f32 + 0.7152 * ac[1] as f32 + 0.0722 * ac[2] as f32) / 255.0;

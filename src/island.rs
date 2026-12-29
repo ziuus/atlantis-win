@@ -326,32 +326,13 @@ impl IslandWindow {
         let sw = self.width as f32;
         let sh = self.height as f32;
         let cx = sw * 0.5;
-        let col_ink = if is_light {
-            if self.pure_bw {
-                [0, 0, 0, 255]
-            } else {
-                [10, 14, 24, 255]
-            }
-        } else {
-            if self.pure_bw {
-                [255, 255, 255, 255]
-            } else {
-                [248, 250, 255, 255]
-            }
-        };
-        let col_dim = if is_light {
-            if self.pure_bw {
-                [0, 0, 0, 220]
-            } else {
-                [50, 65, 85, 200]
-            }
-        } else {
-            if self.pure_bw {
-                [255, 255, 255, 220]
-            } else {
-                [205, 218, 238, 200]
-            }
-        };
+        let col_ink = crate::theme::sloped_ink(is_light, self.pure_bw, self.accent_color);
+        let col_dim = [
+            col_ink[0],
+            col_ink[1],
+            col_ink[2],
+            if self.pure_bw { 220 } else { 200 },
+        ];
         let no_shadow = [0, 0, 0, 0];
 
         let cur_w = COMPACT_W + (EXPANDED_W - COMPACT_W) * t;
