@@ -18,10 +18,18 @@ const ALLOWED_SETTINGS_KEYS: &[&str] = &[
     "hover_effects",
     "app_backdrop_solid",
     "center_hero",
+    "dock",
     "dock_icon_style",
     "dock_mode",
     "edge_position",
     "font_scale",
+    "island",
+    "clock",
+    "todo",
+    "tray",
+    "launcher",
+    "control_center",
+    "power_save",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -36,6 +44,14 @@ pub struct LivingPack {
     pub author: String,
     #[serde(default)]
     pub price_tier: String,
+    #[serde(default = "default_min_version")]
+    pub min_atlantis_version: String,
+    #[serde(default = "default_platforms")]
+    pub platforms: Vec<String>,
+    #[serde(default)]
+    pub supported_compositors: Vec<String>,
+    #[serde(default)]
+    pub features: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wallpaper: Option<String>,
     #[serde(default)]
@@ -44,6 +60,32 @@ pub struct LivingPack {
 
 fn default_schema_version() -> u32 {
     1
+}
+
+fn default_min_version() -> String {
+    "0.1.0".into()
+}
+
+fn default_platforms() -> Vec<String> {
+    vec!["linux".into(), "windows".into()]
+}
+
+pub fn merge_settings_into(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
+    for (k, v) in patch {
+        if !ALLOWED_SETTINGS_KEYS.contains(&k.as_str()) {
+            continue;
+        }
+        match (target.get_mut(k), v) {
+            (Some(Value::Object(dst)), Value::Object(src)) => {
+                for (sk, sv) in src {
+                    dst.insert(sk.clone(), sv.clone());
+                }
+            }
+            _ => {
+                target.insert(k.clone(), v.clone());
+            }
+        }
+    }
 }
 
 pub fn is_valid_pack_id(id: &str) -> bool {
@@ -197,6 +239,10 @@ pub fn export_current_pack(id: &str, name: &str, tagline: &str) -> Result<PathBu
         tagline: tagline.to_string(),
         author: std::env::var("USERNAME").unwrap_or_else(|_| "Atlantis Creator".into()),
         price_tier: "custom".into(),
+        min_atlantis_version: default_min_version(),
+        platforms: default_platforms(),
+        supported_compositors: vec!["windows".into()],
+        features: Vec::new(),
         wallpaper: None,
         settings,
     };

@@ -425,9 +425,7 @@ fn handle_cli_if_present() -> Option<i32> {
                                 .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
                                 .unwrap_or_else(|| serde_json::json!({}));
                             if let Some(obj) = root.as_object_mut() {
-                                for (k, v) in &pack.settings {
-                                    obj.insert(k.clone(), v.clone());
-                                }
+                                packs::merge_settings_into(obj, &pack.settings);
                                 if let Ok(s) = serde_json::to_string_pretty(&root) {
                                     let _ = std::fs::write(&cfg_path, s);
                                 }
