@@ -16,6 +16,7 @@ const ALLOWED_SETTINGS_KEYS: &[&str] = &[
     "panel_layout",
     "sub_glass",
     "radius_preset",
+    "radius_px",
     "hover_effects",
     "app_backdrop_solid",
     "center_hero",
