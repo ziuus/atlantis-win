@@ -32,6 +32,7 @@ const ALLOWED_SETTINGS_KEYS: &[&str] = &[
     "launcher",
     "control_center",
     "power_save",
+    "snowfall",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
