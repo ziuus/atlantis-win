@@ -17,3 +17,6 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo build --release
+      - name: Verify compiled configuration CLI in an isolated directory
+        shell: pwsh
+        run: ./tests/test_cli_config.ps1 -Executable ./target/release/atlantis-win.exe

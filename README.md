@@ -32,3 +32,5 @@ Physical optical **Liquid Glass** desktop shell for **Windows 10 / 11**, powered
 cargo build --release
 cargo run --release
 ```
+
+CLI configuration commands report a nonzero exit if the existing JSON is malformed or a save fails, rather than overwrite unreadable settings or report success. Check and back up `%LOCALAPPDATA%\atlantis\config.json` before manually repairing it. The CLI uses temporary-file replacement; graphical settings persistence is not covered by this check.
